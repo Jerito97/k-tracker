@@ -53,6 +53,8 @@ const MIGRACIONES = [
     visto_en timestamptz not null default now(),
     primary key (tv_id, temporada, episodio)
   )`,
+  // Reparto principal de cada título, para "actores más vistos".
+  `alter table titulos add column if not exists reparto jsonb`,
 ];
 
 export async function db(): Promise<Sql> {

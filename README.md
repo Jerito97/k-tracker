@@ -3,11 +3,14 @@
 Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable en el iPhone, con la interfaz en español y estética de papel rosado y flores de cerezo.
 
 - **Explorar:** últimos estrenos, lo que está en emisión y lo que viene. Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
-- **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto, dónde verlo y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
+- **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto (cada actor lleva a su página), dónde verlo, **"Si te gustó esto…"** con dramas coreanos parecidos y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
 - **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo" y aviso de capítulos que ya salieron y no vi.
 - **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB.
-- **Mi lista:** pestañas por estado. Las series que estoy viendo muestran cuántos capítulos tengo pendientes.
-- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB y vistos por año.
+- **Mi lista:** pestañas por estado. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
+- **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi.
+- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, racha de días seguidos viendo algo, mes récord, actores más vistos y vistos por año.
+- **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
+- **Modo oscuro:** automático, sigue la configuración del iPhone.
 
 Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur.
 
@@ -19,7 +22,7 @@ Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series 
 | Datos de títulos | API de TMDB, llamada **solo desde el servidor**: la key nunca llega al navegador. Las respuestas se cachean entre 30 minutos y 1 día. |
 | Mis datos | Postgres en **Neon** (plan gratis, se conecta desde Vercel). Las tablas se crean solas la primera vez. |
 | Acceso | Una sola contraseña (`ILGI_PASSWORD`). Al entrarla queda una cookie por un año. Sin ella, la app y la API responden 401. |
-| Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). |
+| Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). Un service worker (`public/sw.js`) guarda páginas, archivos y pósters para usarla sin conexión. |
 | Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. |
 
 Como mis datos viven en Neon, no se pierden si borro el caché del iPhone ni si cambio de teléfono.
@@ -29,7 +32,8 @@ src/
   app/
     page.tsx              Explorar (pantalla principal)
     serie/[id], peli/[id] Ficha de cada título
-    lista/                Mi lista
+    lista/                Mi lista (con "Esta semana")
+    persona/[id]          Página de un actor o actriz
     stats/                Estadísticas
     entrar/               Pantalla de contraseña
     manifest.ts           Manifest de la PWA
@@ -44,6 +48,7 @@ src/
   lib/
     tmdb.ts               Cliente de TMDB (descubrir, buscar, ficha, temporadas)
     biblioteca.ts         Mis datos en Postgres + estadísticas
+    semana.ts             Capítulos que salen esta semana
     db.ts                 Conexión y creación de tablas
     filtros.ts            Filtros de Explorar ↔ URL
     auth.ts, middleware   Candado con contraseña (ILGI_PASSWORD)
@@ -51,7 +56,7 @@ src/
 
 ### Tablas
 
-- `titulos`: un registro por título que agregué, con estado, nota, reseña y fechas. Guarda además una copia de los datos básicos (título, póster, géneros, duración) para que la lista y las estadísticas no dependan de TMDB.
+- `titulos`: un registro por título que agregué, con estado, nota, reseña y fechas. Guarda además una copia de los datos básicos (título, póster, géneros, duración y reparto principal) para que la lista y las estadísticas no dependan de TMDB.
 - `episodios_vistos`: un registro por capítulo marcado, con su duración (para las horas vistas).
 
 ### Detalles de los filtros

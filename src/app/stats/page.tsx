@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getStats } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
-import { IconoClaqueta, IconoEstrella, IconoReloj, SkylineSeul } from "@/components/Iconos";
+import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoFuego, IconoReloj, SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
 import { decimal } from "@/lib/fechas";
 
@@ -11,6 +11,12 @@ function horas(minutos: number) {
   const h = minutos / 60;
   if (h === 0) return "0";
   return h >= 10 ? Math.round(h).toLocaleString("es-AR") : h.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+}
+
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+function nombreMes(yyyymm: string) {
+  return MESES[Number(yyyymm.slice(5, 7)) - 1] ?? yyyymm;
 }
 
 /** Tope "redondo" para el eje y, con 4 divisiones. */
@@ -96,6 +102,37 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
           <p className="promedios-texto">Cuando le pongas nota a algo, acá vas a ver cómo te comparás con TMDB.</p>
         )}
 
+        <section className="tiles tiles-segunda">
+          <div className="tile">
+            <IconoFuego className="tile-icono" />
+            <div>
+              <span className="tile-label">Racha</span>
+              <span className="tile-valor">
+                {s.racha.actual} <small>{s.racha.actual === 1 ? "día" : "días"}</small>
+              </span>
+              <span className="tile-sub">
+                Mejor racha: {s.racha.mejor} {s.racha.mejor === 1 ? "día" : "días"}
+              </span>
+            </div>
+          </div>
+          <div className="tile">
+            <IconoCalendario className="tile-icono" />
+            <div>
+              <span className="tile-label">Mes récord</span>
+              {s.mesRecord ? (
+                <>
+                  <span className="tile-valor tile-valor-texto">{nombreMes(s.mesRecord.mes)}</span>
+                  <span className="tile-sub">
+                    {horas(s.mesRecord.minutos)} h · {s.mesRecord.mes.slice(0, 4)}
+                  </span>
+                </>
+              ) : (
+                <span className="tile-sub">Todavía sin datos</span>
+              )}
+            </div>
+          </div>
+        </section>
+
         <section className="stats-bloque">
           <h2 className="seccion-h">Mis géneros favoritos</h2>
           {s.generos.length === 0 ? (
@@ -121,6 +158,29 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
             <p className="nota-chica">
               También: {s.generos.slice(4).map((g) => `${g.genero} ${g.porcentaje}%`).join(" · ")}
             </p>
+          )}
+        </section>
+
+        <section className="stats-bloque">
+          <h2 className="seccion-h">Actores más vistos</h2>
+          {s.actores.length === 0 ? (
+            <p className="nota-chica">Cuando veas a alguien en más de un título, va a aparecer acá.</p>
+          ) : (
+            <ol className="actores">
+              {s.actores.map((a, i) => (
+                <li key={a.id}>
+                  <Link href={`/persona/${a.id}`} className="actor">
+                    <span className="actor-pos">{i + 1}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {a.foto ? <img src={a.foto} alt="" loading="lazy" /> : <span className="actor-vacio">{a.nombre.charAt(0)}</span>}
+                    <span className="actor-nombre">{a.nombre}</span>
+                    <span className="actor-n">
+                      {a.cantidad} {a.cantidad === 1 ? "título" : "títulos"}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
           )}
         </section>
 

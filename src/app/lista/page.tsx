@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { PosterCard } from "@/components/PosterCard";
+import { EstaSemana } from "@/components/EstaSemana";
+import { getSemana } from "@/lib/semana";
 import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
 import { anio } from "@/lib/fechas";
@@ -25,7 +27,11 @@ async function pendientes(ids: number[]): Promise<Map<number, number>> {
 
 export default async function MiLista({ searchParams }: { searchParams: { estado?: string } }) {
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
-  const [titulos, conteo] = await Promise.all([listar(estado), contarPorEstado()]);
+  const [titulos, conteo, semana] = await Promise.all([
+    listar(estado),
+    contarPorEstado(),
+    estado === "viendo" ? getSemana().catch(() => []) : Promise.resolve(null),
+  ]);
 
   const series = titulos.filter((t) => t.media === "tv").map((t) => t.id);
   const sinVer = estado === "viendo" ? await pendientes(series) : new Map<number, number>();
@@ -51,6 +57,8 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
           </Link>
         ))}
       </nav>
+
+      {semana && <EstaSemana dias={semana} />}
 
       {titulos.length === 0 ? (
         <p className="vacio">{VACIO[estado]}</p>

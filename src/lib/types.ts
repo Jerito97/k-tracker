@@ -90,6 +90,25 @@ export interface Detalle {
     compra: Proveedor[];
     link: string | null;
   };
+  /** Títulos coreanos recomendados o similares según TMDB. */
+  similares: TituloResumen[];
+}
+
+export interface Credito extends TituloResumen {
+  personaje: string;
+}
+
+export interface PersonaDetalle {
+  id: number;
+  nombre: string;
+  /** Nombre en hangul, si TMDB lo tiene entre sus otros nombres. */
+  nombreKo: string | null;
+  foto: string | null;
+  biografia: string;
+  biografiaEnIngles: boolean;
+  nacimiento: string | null;
+  lugar: string | null;
+  creditos: Credito[];
 }
 
 export interface Episodio {

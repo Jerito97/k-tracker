@@ -1,6 +1,8 @@
 import "server-only";
 import type {
+  Credito,
   Detalle,
+  PersonaDetalle,
   Episodio,
   EpisodioRef,
   Media,
@@ -305,6 +307,22 @@ export async function explorar(f: Filtros, desde: number) {
   };
 }
 
+/** Se queda con los títulos coreanos con póster, sin repetir. */
+function coreanos(lista: ResultadoRaw[], mediaPorDefecto: Media): TituloResumen[] {
+  const vistos = new Set<string>();
+  const out: TituloResumen[] = [];
+  for (const r of lista) {
+    const media = (r.media_type === "tv" || r.media_type === "movie" ? r.media_type : mediaPorDefecto) as Media;
+    const esKr = r.original_language === "ko" || r.origin_country?.includes(PAIS);
+    const k = `${media}:${r.id}`;
+    if (!esKr || !r.poster_path || vistos.has(k)) continue;
+    vistos.add(k);
+    const { popularidad: _p, ...resto } = aResumen(r, media);
+    out.push(resto);
+  }
+  return out;
+}
+
 export async function buscar(query: string): Promise<TituloResumen[]> {
   const data = await tmdb<{ results: ResultadoRaw[] }>(
     "/search/multi",
@@ -347,6 +365,8 @@ interface DetalleRaw {
   translations?: {
     translations: { iso_639_1: string; iso_3166_1: string; data: { overview?: string } }[];
   };
+  recommendations?: { results: ResultadoRaw[] };
+  similar?: { results: ResultadoRaw[] };
   "watch/providers"?: {
     results: Record<
       string,
@@ -405,7 +425,7 @@ function aProveedores(list: ProveedorRaw[] | undefined): Proveedor[] {
 export async function getDetalle(media: Media, id: number): Promise<Detalle> {
   const d = await tmdb<DetalleRaw>(
     `/${media}/${id}`,
-    { language: "en-US", append_to_response: "credits,translations,watch/providers" },
+    { language: "en-US", append_to_response: "credits,translations,watch/providers,recommendations,similar" },
     HORA * 3
   );
   const tv = media === "tv";
@@ -442,6 +462,9 @@ export async function getDetalle(media: Media, id: number): Promise<Detalle> {
     ultimoEpisodio: aEpisodioRef(d.last_episode_to_air),
     proximoEpisodio: aEpisodioRef(d.next_episode_to_air),
     reparto,
+    similares: coreanos([...(d.recommendations?.results ?? []), ...(d.similar?.results ?? [])], media)
+      .filter((t) => !(t.media === media && t.id === d.id))
+      .slice(0, 12),
     dondeVer: {
       suscripcion: aProveedores(ar?.flatrate),
       alquiler: aProveedores(ar?.rent),
@@ -482,4 +505,57 @@ export function capitulosEmitidos(detalle: Detalle): number {
     .filter((t) => t.numero < u.temporada)
     .reduce((acc, t) => acc + t.episodios, 0);
   return anteriores + u.episodio;
+}
+
+/* ----------------------------------------------------------------- persona */
+
+interface PersonaRaw {
+  id: number;
+  name: string;
+  also_known_as?: string[];
+  biography?: string;
+  birthday?: string | null;
+  place_of_birth?: string | null;
+  profile_path: string | null;
+  translations?: { translations: { iso_639_1: string; iso_3166_1: string; data: { biography?: string } }[] };
+  combined_credits?: { cast: (ResultadoRaw & { character?: string })[] };
+}
+
+export async function getPersona(id: number): Promise<PersonaDetalle> {
+  const p = await tmdb<PersonaRaw>(
+    `/person/${id}`,
+    { language: "en-US", append_to_response: "combined_credits,translations" },
+    DIA
+  );
+  const tr = p.translations?.translations ?? [];
+  const es = (pais: string | null) =>
+    tr.find((t) => t.iso_639_1 === "es" && (pais === null || t.iso_3166_1 === pais))?.data.biography?.trim();
+  const bioEs = es("MX") || es("AR") || es("ES") || es(null) || "";
+
+  // Solo títulos coreanos, sin repetir (una serie puede venir una vez por temporada).
+  const vistos = new Set<string>();
+  const creditos: Credito[] = [];
+  for (const c of p.combined_credits?.cast ?? []) {
+    if (c.media_type !== "tv" && c.media_type !== "movie") continue;
+    const media = c.media_type as Media;
+    const esKr = c.original_language === "ko" || c.origin_country?.includes(PAIS);
+    const k = `${media}:${c.id}`;
+    if (!esKr || vistos.has(k)) continue;
+    vistos.add(k);
+    const { popularidad: _p, ...resto } = aResumen(c, media);
+    creditos.push({ ...resto, personaje: c.character || "" });
+  }
+  creditos.sort((a, b) => (b.fecha || "0").localeCompare(a.fecha || "0"));
+
+  return {
+    id: p.id,
+    nombre: p.name,
+    nombreKo: p.also_known_as?.find((n) => /[\uac00-\ud7af]/.test(n)) ?? null,
+    foto: img.poster(p.profile_path, "w500"),
+    biografia: bioEs || p.biography?.trim() || "",
+    biografiaEnIngles: !bioEs && !!p.biography?.trim(),
+    nacimiento: p.birthday ?? null,
+    lugar: p.place_of_birth ?? null,
+    creditos,
+  };
 }

@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { getDetalle, getTodosLosEpisodios, TmdbError } from "@/lib/tmdb";
-import { getEntrada, getEpisodiosVistos } from "@/lib/biblioteca";
+import { getEntrada, getEpisodiosVistos, getEstados } from "@/lib/biblioteca";
 import { anio, decimal, fechaCorta, hoy } from "@/lib/fechas";
 import { IconoEstrella } from "./Iconos";
-import { tieneHangul } from "./PosterCard";
+import { PosterCard, tieneHangul } from "./PosterCard";
+import Link from "next/link";
 import type { Detalle, Episodio, Media, Proveedor } from "@/lib/types";
 import { EstadoBotones } from "./EstadoBotones";
 import { MiNota } from "./MiNota";
@@ -24,10 +25,11 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
 
   const d = await cargarDetalle(media, id);
   const tv = media === "tv";
-  const [entrada, episodios, vistos] = await Promise.all([
+  const [entrada, episodios, vistos, estados] = await Promise.all([
     getEntrada(media, id),
     tv ? getTodosLosEpisodios(d) : Promise.resolve([] as Episodio[]),
     tv ? getEpisodiosVistos(id) : Promise.resolve([] as string[]),
+    getEstados(),
   ]);
 
   const h = hoy();
@@ -167,17 +169,40 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
             <ul className="reparto">
               {d.reparto.map((p) => (
                 <li key={p.id}>
-                  {p.foto ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.foto} alt="" loading="lazy" />
-                  ) : (
-                    <div className="reparto-vacio">{p.nombre.charAt(0)}</div>
-                  )}
-                  <span className="reparto-nombre">{p.nombre}</span>
-                  {p.personaje && <span className="reparto-personaje">{p.personaje}</span>}
+                  <Link href={`/persona/${p.id}`}>
+                    {p.foto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.foto} alt="" loading="lazy" />
+                    ) : (
+                      <div className="reparto-vacio">{p.nombre.charAt(0)}</div>
+                    )}
+                    <span className="reparto-nombre">{p.nombre}</span>
+                    {p.personaje && <span className="reparto-personaje">{p.personaje}</span>}
+                  </Link>
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {d.similares.length > 0 && (
+          <section className="ficha-seccion">
+            <h2 className="seccion-h">Si te gustó esto…</h2>
+            <div className="carrusel">
+              {d.similares.map((t) => (
+                <PosterCard
+                  key={`${t.media}:${t.id}`}
+                  media={t.media}
+                  id={t.id}
+                  titulo={t.titulo}
+                  tituloOriginal={t.tituloOriginal}
+                  poster={t.poster}
+                  puntaje={t.puntaje}
+                  estado={estados.get(`${t.media}:${t.id}`) ?? null}
+                  linea={anio(t.fecha)}
+                />
+              ))}
+            </div>
           </section>
         )}
 

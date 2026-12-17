@@ -29,6 +29,55 @@
   --seguro-abajo: env(safe-area-inset-bottom, 0px);
   --seguro-arriba: env(safe-area-inset-top, 0px);
   --ancho: 560px;
+
+  --nav-fondo: rgba(252, 246, 243, 0.92);
+  --fondo-0: rgba(248, 239, 234, 0);
+  --cielo: rgba(233, 195, 200, 0.45);
+  --sombra: rgba(80, 30, 45, 0.14);
+}
+
+/* Modo oscuro: sigue la configuración del iPhone (automático de noche si está así). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #1a1215;
+    --fondo-2: #261b1f;
+    --fondo-3: #33242a;
+    --blanco: #22181c;
+    --tinta: #f4e7e3;
+    --tinta-2: #cdb5bb;
+    --tinta-3: #9a8288;
+    --borde: #3a2a30;
+    --borde-2: #4c3840;
+    --vino: #b84d6b;
+    --vino-osc: #9c3d58;
+    --acento: #e07a94;
+    --rosa: #c97487;
+    --rosa-suave: #3b2229;
+    --oro: #eab04e;
+    --verde: #8db592;
+
+    --nav-fondo: rgba(30, 21, 25, 0.92);
+    --fondo-0: rgba(26, 18, 21, 0);
+    --cielo: rgba(120, 60, 78, 0.35);
+    --sombra: rgba(0, 0, 0, 0.45);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  .poster-estado {
+    background: rgba(26, 18, 21, 0.85);
+  }
+
+  .rama,
+  .entrar-rama {
+    opacity: 0.85;
+  }
+
+  .boton-grande {
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
 }
 
 * {
@@ -295,7 +344,7 @@ img {
   display: flex;
   justify-content: center;
   padding-bottom: var(--seguro-abajo);
-  background: rgba(252, 246, 243, 0.92);
+  background: var(--nav-fondo);
   backdrop-filter: blur(16px) saturate(1.3);
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   border-top: 1px solid var(--borde);
@@ -435,7 +484,7 @@ img {
   top: 0;
   z-index: 20;
   padding: calc(var(--seguro-arriba) * 0) 0 12px;
-  background: linear-gradient(var(--fondo) 82%, rgba(248, 239, 234, 0));
+  background: linear-gradient(var(--fondo) 82%, var(--fondo-0));
 }
 
 .modos,
@@ -626,7 +675,7 @@ img {
   overflow: hidden;
   border-radius: var(--radio);
   background: var(--fondo-3);
-  box-shadow: 0 6px 18px rgba(80, 30, 45, 0.14);
+  box-shadow: 0 6px 18px var(--sombra);
   color: #fff;
   -webkit-touch-callout: none;
   transition: transform 0.18s ease;
@@ -680,7 +729,7 @@ img {
   padding: 3px 9px 3px 7px;
   border-radius: 999px;
   background: rgba(255, 250, 247, 0.9);
-  color: var(--tinta);
+  color: #2a1a1f;
   font-family: var(--sans);
   font-size: 11px;
   font-weight: 600;
@@ -1528,7 +1577,7 @@ img {
 
 .con-skyline {
   padding-bottom: 14px;
-  background: linear-gradient(180deg, rgba(233, 195, 200, 0.45), transparent);
+  background: linear-gradient(180deg, var(--cielo), transparent);
 }
 
 .skyline {
@@ -1550,7 +1599,7 @@ img {
   top: 0;
   z-index: 20;
   padding: 10px 16px 14px;
-  background: linear-gradient(var(--fondo) 82%, rgba(248, 239, 234, 0));
+  background: linear-gradient(var(--fondo) 82%, var(--fondo-0));
 }
 
 .pestana {
@@ -1956,6 +2005,355 @@ img {
   gap: 12px;
   width: 100%;
   max-width: 320px;
+}
+
+/* ------------------------------------------------------- esta semana */
+
+.semana {
+  margin: 0 16px 18px;
+  padding: 16px 16px 6px;
+  border-radius: var(--radio);
+  background: var(--fondo-2);
+}
+
+.semana .seccion-h {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.semana-vacia {
+  margin: 0 0 10px;
+}
+
+.semana-dias {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semana-dia {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.semana-fecha {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+
+.semana-nombre {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--vino);
+}
+
+.semana-num {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--tinta-3);
+}
+
+.semana-estrenos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.semana-estreno {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.semana-estreno img,
+.semana-sin-poster {
+  width: 34px;
+  height: 48px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--fondo-3);
+}
+
+.semana-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.semana-titulo {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.semana-cap {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--tinta-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.semana-estreno.visto {
+  opacity: 0.55;
+}
+
+.semana-visto {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--verde);
+}
+
+/* ------------------------------------------------ carrusel de similares */
+
+.carrusel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 148px;
+  gap: 10px;
+  margin: 0 -20px;
+  padding: 2px 20px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 20px;
+  scrollbar-width: none;
+}
+
+.carrusel::-webkit-scrollbar {
+  display: none;
+}
+
+.carrusel .poster-card {
+  scroll-snap-align: start;
+}
+
+.carrusel .poster-ko {
+  font-size: 18px;
+}
+
+.carrusel .poster-titulo {
+  font-size: 15.5px;
+}
+
+.reparto a {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --------------------------------------------------------------- persona */
+
+.persona-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: end;
+  gap: 16px;
+  padding: calc(var(--seguro-arriba) + 64px) 20px 6px;
+  background: linear-gradient(180deg, var(--cielo), transparent);
+}
+
+.persona-volver {
+  position: absolute;
+  top: calc(var(--seguro-arriba) + 10px);
+  left: 12px;
+}
+
+.persona-volver .hero-boton {
+  background: var(--fondo-2);
+  color: var(--tinta);
+}
+
+.persona-foto {
+  width: 132px;
+  height: 176px;
+  border-radius: var(--radio);
+  object-fit: cover;
+  background: var(--fondo-3);
+  box-shadow: 0 8px 22px var(--sombra);
+}
+
+.persona-foto-vacia {
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 54px;
+  color: var(--tinta-3);
+}
+
+.persona-nombre {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.02;
+}
+
+.persona-ko {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  color: var(--tinta-2);
+}
+
+.persona-meta {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--tinta-2);
+}
+
+.persona-bio {
+  margin: 14px 20px 0;
+}
+
+.persona-bio summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.persona-bio summary::-webkit-details-marker {
+  display: none;
+}
+
+.persona-bio-texto {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.persona-bio[open] .persona-bio-texto,
+.persona-bio[open] .persona-bio-mas {
+  display: none;
+}
+
+.persona-bio-completa {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.persona-obras {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.persona-obras .seccion-h {
+  padding: 0 20px;
+}
+
+.persona-obras .nota-chica {
+  padding: 0 20px;
+}
+
+/* ------------------------------------------------- estadísticas extra */
+
+.tiles-segunda {
+  margin-top: 10px;
+}
+
+.tile-valor-texto {
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.actores {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 12px;
+  background: var(--fondo-2);
+}
+
+.actor-pos {
+  width: 18px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--vino);
+}
+
+.actor img,
+.actor-vacio {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--fondo-3);
+}
+
+.actor-vacio {
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--tinta-3);
+}
+
+.actor-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actor-n {
+  font-size: 12.5px;
+  color: var(--tinta-2);
+}
+
+/* -------------------------------------------------------- sin conexión */
+
+.offline {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  top: calc(var(--seguro-arriba) + 8px);
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--fondo);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px var(--sombra);
 }
 
 @media (prefers-reduced-motion: reduce) {
