@@ -85,11 +85,6 @@ export const IconoReloj = (p: P) => (
     <path d="M12 7v5l3.5 2" />
   </svg>
 );
-export const IconoFuego = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M12 21c-4 0-6.5-2.7-6.5-6.3 0-3.6 3-5.6 3.8-9.2 2.2 1.4 3.2 3.4 3.2 5.5 1-.6 1.6-1.6 1.9-2.8 2 1.8 4.1 4.2 4.1 6.6C18.5 18.3 16 21 12 21z" />
-  </svg>
-);
 export const IconoCalendario = (p: P) => (
   <svg {...base} {...p}>
     <rect x="3.5" y="5" width="17" height="15" rx="2" />

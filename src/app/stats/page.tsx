@@ -2,7 +2,7 @@ import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
 import { getStats } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
-import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoFuego, IconoReloj, SkylineSeul } from "@/components/Iconos";
+import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoPlay, IconoReloj, SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
 import { GraficoMeses } from "@/components/GraficoMeses";
 import { decimal } from "@/lib/fechas";
@@ -13,6 +13,14 @@ function horas(minutos: number) {
   const h = minutos / 60;
   if (h === 0) return "0";
   return h >= 10 ? Math.round(h).toLocaleString("es-AR") : h.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+}
+
+/** Las horas vistas pasadas a días de 24 h: "≈ 2,5 días enteros". */
+function diasEnteros(minutos: number) {
+  const dias = minutos / 60 / 24;
+  if (minutos === 0) return "Todavía nada";
+  if (dias < 1) return "Menos de un día entero";
+  return `≈ ${dias.toLocaleString("es-AR", { maximumFractionDigits: 1 })} ${dias < 1.05 ? "día entero" : "días enteros"}`;
 }
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -60,7 +68,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
               <span className="tile-valor">
                 {horas(s.minutos)} <small>h</small>
               </span>
-              <span className="tile-sub">{s.capitulos.toLocaleString("es-AR")} capítulos</span>
+              <span className="tile-sub">{diasEnteros(s.minutos)}</span>
             </div>
           </div>
         </section>
@@ -99,14 +107,14 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
 
         <section className="tiles tiles-segunda">
           <div className="tile">
-            <IconoFuego className="tile-icono" />
+            <IconoPlay className="tile-icono" />
             <div>
-              <span className="tile-label">Racha</span>
-              <span className="tile-valor">
-                {s.racha.actual} <small>{s.racha.actual === 1 ? "día" : "días"}</small>
-              </span>
+              <span className="tile-label">Capítulos</span>
+              <span className="tile-valor">{s.capitulos.toLocaleString("es-AR")}</span>
               <span className="tile-sub">
-                Mejor racha: {s.racha.mejor} {s.racha.mejor === 1 ? "día" : "días"}
+                {s.seriesConCapitulos > 0
+                  ? `de ${s.seriesConCapitulos} ${s.seriesConCapitulos === 1 ? "serie" : "series"}`
+                  : "Todavía ninguno"}
               </span>
             </div>
           </div>
