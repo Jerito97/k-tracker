@@ -6,13 +6,13 @@ Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable
 - **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto (cada actor lleva a su página), dónde verlo, **"Si te gustó esto…"** con dramas coreanos parecidos y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
 - **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo" y aviso de capítulos que ya salieron y no vi.
 - **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB.
-- **Mi lista:** pestañas por estado. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
+- **Mi lista:** pestañas por estado, con orden (más recientes, A–Z, mi nota, puntaje de TMDB, más nuevos, los que agregué primero) y filtros por tipo y género. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
 - **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi.
 - **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, racha de días seguidos viendo algo, mes récord, actores más vistos y vistos por año.
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
 - **Modo oscuro:** automático, sigue la configuración del iPhone.
 
-Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur.
+Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur **y** habladas en coreano (así no se cuelan producciones coreanas en inglés).
 
 ## Cómo está hecho
 

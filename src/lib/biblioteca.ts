@@ -3,6 +3,7 @@ import { db } from "./db";
 import { getDetalle } from "./tmdb";
 import { hoy } from "./fechas";
 import type { Estado, Media } from "./types";
+import type { FiltrosLista } from "./lista";
 
 /** Mis datos: lo que agregué a la lista, mis notas, reseñas y capítulos vistos. */
 
@@ -168,12 +169,32 @@ export async function quitarEntrada(media: Media, id: number): Promise<void> {
   });
 }
 
-export async function listar(estado: Estado): Promise<Entrada[]> {
+export async function listar(
+  estado: Estado,
+  f: FiltrosLista = { orden: "", tipo: "", genero: "" }
+): Promise<{ titulos: Entrada[]; generos: string[] }> {
   const sql = await db();
-  const filas = await sql<Fila[]>`
-    select * from titulos where estado = ${estado}
-    order by coalesce(terminado_en, actualizado_en) desc`;
-  return filas.map(aEntrada);
+  const orden = {
+    "": sql`coalesce(terminado_en, actualizado_en) desc`,
+    az: sql`lower(titulo) asc`,
+    nota: sql`nota desc nulls last, puntaje_tmdb desc nulls last`,
+    tmdb: sql`puntaje_tmdb desc nulls last`,
+    estreno: sql`fecha desc nulls last`,
+    agregado: sql`agregado_en asc`,
+  }[f.orden];
+  const [filas, generos] = await Promise.all([
+    sql<Fila[]>`
+      select * from titulos where estado = ${estado}
+      ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
+      ${f.genero ? sql`and ${f.genero} = any(generos)` : sql``}
+      order by ${orden}, lower(titulo)`,
+    // Géneros presentes en esta pestaña, para el filtro.
+    sql<{ g: string }[]>`
+      select distinct unnest(generos) as g from titulos where estado = ${estado}
+      ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
+      order by g`,
+  ]);
+  return { titulos: filas.map(aEntrada), generos: generos.map((r) => r.g) };
 }
 
 export async function contarPorEstado(): Promise<Record<Estado, number>> {

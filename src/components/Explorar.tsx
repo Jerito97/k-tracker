@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PosterCard } from "./PosterCard";
-import { IconoBowl, IconoBuscar, IconoCaret, IconoCheck, IconoX, RamaCerezo } from "./Iconos";
+import { IconoBowl, IconoBuscar, IconoCheck, IconoX, RamaCerezo } from "./Iconos";
+import { Desplegable } from "./Desplegable";
 import type { Proveedor, TituloResumen } from "@/lib/types";
 import { CAPITULOS, MODOS, PUNTAJES, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
 
@@ -57,6 +58,9 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
   // La primera página del servidor sirve solo para los filtros con los que se abrió la pantalla.
   const delServidor = useRef(primera ? { qs, datos: primera } : null);
   const sentinela = useRef<HTMLDivElement>(null);
+  // Última posición de scroll mientras estoy en Explorar. No leo window.scrollY al
+  // salir porque para entonces la ficha nueva ya llevó la página arriba de todo.
+  const ultimoScroll = useRef(0);
 
   const cargar = useCallback(
     async (page: number, base: TituloResumen[]) => {
@@ -93,7 +97,8 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
       try {
         const { datos: d, scroll } = JSON.parse(guardado) as { datos: PaginaExplorar; scroll: number };
         setDatos(d);
-        requestAnimationFrame(() => window.scrollTo(0, scroll));
+        ultimoScroll.current = scroll;
+        restaurarScroll(scroll);
         // Los estados (Viendo, Vista…) pueden haber cambiado en la ficha: los refresco.
         fetch("/api/estados")
           .then((r) => (r.ok ? r.json() : null))
@@ -127,7 +132,7 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
     if (datos.page === 0) return;
     const guardar = () => {
       try {
-        sessionStorage.setItem(CACHE + qs, JSON.stringify({ datos, scroll: window.scrollY }));
+        sessionStorage.setItem(CACHE + qs, JSON.stringify({ datos, scroll: ultimoScroll.current }));
       } catch {
         /* sin espacio: no importa */
       }
@@ -136,6 +141,8 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
     window.addEventListener("pagehide", guardar);
     let timer = 0;
     const onScroll = () => {
+      if (window.location.pathname !== "/") return; // ya me fui a otra pantalla
+      ultimoScroll.current = window.scrollY;
       window.clearTimeout(timer);
       timer = window.setTimeout(guardar, 150);
     };
@@ -372,31 +379,15 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
   );
 }
 
-interface DesplegableProps {
-  label: string;
-  valor: string;
-  /** Texto a mostrar cuando hay un valor elegido (por defecto, el label de la opción). */
-  texto?: string | null;
-  opciones: { valor: string; label: string }[];
-  todos: string;
-  onChange: (v: string) => void;
-}
-
-/** Píldora con un <select> nativo encima: en el iPhone abre la rueda de opciones. */
-function Desplegable({ label, valor, texto, opciones, todos, onChange }: DesplegableProps) {
-  const elegido = valor ? texto ?? opciones.find((o) => o.valor === valor)?.label ?? valor : null;
-  return (
-    <label className={`pill-select${elegido ? " on" : ""}`}>
-      <span>{elegido ?? label}</span>
-      <IconoCaret className="pill-caret" />
-      <select value={valor} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        <option value="">{todos}</option>
-        {opciones.map((o) => (
-          <option key={o.valor} value={o.valor}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+/**
+ * Vuelve a la posición guardada. Reintenta unos cuadros porque la grilla
+ * restaurada puede tardar en tener la altura suficiente.
+ */
+function restaurarScroll(y: number) {
+  let intentos = 0;
+  const paso = () => {
+    window.scrollTo(0, y);
+    if (Math.abs(window.scrollY - y) > 2 && ++intentos < 40) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
 }
