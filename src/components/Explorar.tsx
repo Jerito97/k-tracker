@@ -16,9 +16,11 @@ import { anio, diasHasta, fechaCorta } from "@/lib/fechas";
 interface Props {
   iniciales: EstadoFiltros;
   opciones: OpcionesFiltros;
+  /** Primera página ya cargada en el servidor (para los filtros iniciales). */
+  primera?: PaginaExplorar | null;
 }
 
-interface Pagina {
+export interface PaginaExplorar {
   items: TituloResumen[];
   page: number;
   hayMas: boolean;
@@ -39,9 +41,9 @@ function lineaPara(modo: Modo, t: TituloResumen): string {
   return anio(t.fecha);
 }
 
-export function Explorar({ iniciales, opciones }: Props) {
+export function Explorar({ iniciales, opciones, primera }: Props) {
   const [filtros, setFiltros] = useState<EstadoFiltros>(iniciales);
-  const [datos, setDatos] = useState<Pagina>({ items: [], page: 0, hayMas: true });
+  const [datos, setDatos] = useState<PaginaExplorar>(primera ?? { items: [], page: 0, hayMas: true });
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
@@ -52,6 +54,8 @@ export function Explorar({ iniciales, opciones }: Props) {
 
   const qs = escribirFiltros(filtros).toString();
   const pedido = useRef(0);
+  // La primera página del servidor sirve solo para los filtros con los que se abrió la pantalla.
+  const delServidor = useRef(primera ? { qs, datos: primera } : null);
   const sentinela = useRef<HTMLDivElement>(null);
 
   const cargar = useCallback(
@@ -87,7 +91,7 @@ export function Explorar({ iniciales, opciones }: Props) {
     const guardado = sessionStorage.getItem(CACHE + qs);
     if (guardado) {
       try {
-        const { datos: d, scroll } = JSON.parse(guardado) as { datos: Pagina; scroll: number };
+        const { datos: d, scroll } = JSON.parse(guardado) as { datos: PaginaExplorar; scroll: number };
         setDatos(d);
         requestAnimationFrame(() => window.scrollTo(0, scroll));
         // Los estados (Viendo, Vista…) pueden haber cambiado en la ficha: los refresco.
@@ -106,6 +110,12 @@ export function Explorar({ iniciales, opciones }: Props) {
       } catch {
         /* sigue y recarga */
       }
+    }
+    const inicial = delServidor.current;
+    delServidor.current = null;
+    if (inicial && inicial.qs === qs) {
+      setDatos(inicial.datos);
+      return;
     }
     setDatos({ items: [], page: 0, hayMas: true });
     cargar(1, []);

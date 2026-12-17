@@ -1,7 +1,24 @@
 import type { Metadata, Viewport } from "next";
+import { Cormorant_Garamond, Noto_Serif_KR } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
 import { SinConexion } from "@/components/SinConexion";
+
+// Las fuentes se sirven desde la propia app (next/font): sin pedir CSS a Google
+// en cada visita ni bloquear el primer dibujado de la pantalla.
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--fuente-cormorant",
+});
+const notoKr = Noto_Serif_KR({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--fuente-noto-kr",
+});
 
 export const metadata: Metadata = {
   title: "Ramyeon · 라면",
@@ -27,16 +44,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR">
+    <html lang="es-AR" className={`${cormorant.variable} ${notoKr.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* Cormorant Garamond para títulos latinos; Noto Serif KR para hangul y texto (Google la sirve en partes). */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- en App Router el layout aplica a todas las páginas */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Noto+Serif+KR:wght@400;500;600;700&display=swap"
-        />
         <link rel="preconnect" href="https://image.tmdb.org" />
       </head>
       <body>

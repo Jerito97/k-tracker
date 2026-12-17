@@ -20,8 +20,8 @@
   --oro: #e3a43b;
   --verde: #6f8f73;
 
-  --display: "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
-  --serif: "Noto Serif KR", "Apple SD Gothic Neo", Georgia, serif;
+  --display: var(--fuente-cormorant), "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  --serif: var(--fuente-noto-kr), "Noto Serif KR", "Apple SD Gothic Neo", Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
 
   --radio: 14px;

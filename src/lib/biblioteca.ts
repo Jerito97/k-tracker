@@ -272,7 +272,9 @@ export async function getStats(anio?: number): Promise<Stats> {
   const fechaNota = () => sql`coalesce(terminado_en, actualizado_en)`;
   const generoEstados = anio ? sql`estado = 'vista'` : sql`estado in ('vista', 'viendo')`;
 
-  await completarReparto();
+  // No la espero: si faltan repartos se completan en segundo plano y aparecen
+  // en "actores más vistos" la próxima vez, sin demorar esta carga.
+  void completarReparto().catch(() => {});
 
   const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, anios, dias, meses, actores] = await Promise.all([
     sql<{ media: Media; n: number }[]>`

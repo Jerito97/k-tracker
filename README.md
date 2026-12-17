@@ -23,7 +23,8 @@ Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series 
 | Mis datos | Postgres en **Neon** (plan gratis, se conecta desde Vercel). Las tablas se crean solas la primera vez. |
 | Acceso | Una sola contraseña (`ILGI_PASSWORD`). Al entrarla queda una cookie por un año. Sin ella, la app y la API responden 401. |
 | Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). Un service worker (`public/sw.js`) guarda páginas, archivos y pósters para usarla sin conexión. |
-| Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. |
+| Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. Se sirven desde la propia app con `next/font`. |
+| Velocidad | Las funciones corren en São Paulo (`gru1`, en `vercel.json`), la misma región que la base de Neon. Explorar llega con la primera tanda de pósters ya armada y cada pestaña muestra un esqueleto al instante mientras carga. |
 
 Como mis datos viven en Neon, no se pierden si borro el caché del iPhone ni si cambio de teléfono.
 

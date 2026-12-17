@@ -57,10 +57,21 @@ const MIGRACIONES = [
   `alter table titulos add column if not exists reparto jsonb`,
 ];
 
+/** Columna que agrega la última migración: si existe, no hay nada que hacer. */
+const ULTIMA_COLUMNA = "reparto";
+
 export async function db(): Promise<Sql> {
   const sql = conexion();
   if (!g.__ilgiListo) {
     g.__ilgiListo = (async () => {
+      // Una sola consulta para ver si la base ya está al día (lo normal): así
+      // cada arranque en frío no paga varias idas y vueltas a Neon.
+      const [{ ok }] = await sql<{ ok: boolean }[]>`
+        select exists (
+          select 1 from information_schema.columns
+          where table_name = 'titulos' and column_name = ${ULTIMA_COLUMNA}
+        ) and to_regclass('episodios_vistos') is not null as ok`;
+      if (ok) return;
       for (const m of MIGRACIONES) await sql.unsafe(m);
     })().catch((e) => {
       g.__ilgiListo = null;
