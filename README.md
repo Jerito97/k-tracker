@@ -2,7 +2,7 @@
 
 Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable en el iPhone, con la interfaz en español y estética de papel rosado y flores de cerezo.
 
-- **Explorar:** arriba, **Vuelven** (series que ya vi con temporada nueva anunciada o por salir), **Para vos** (recomendaciones a partir de lo que califiqué con 8 o más) y **De tus actores** (lo que se viene y lo que salió hace poco de los actores que sigo). Después, últimos estrenos, lo que está en emisión y lo que viene. Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
+- **Explorar:** arriba, **Vuelven** (series que ya vi con temporada nueva anunciada o por salir), **Para vos** (recomendaciones a partir de lo que califiqué con 8 o más) y **De tus actores** (lo que se viene y lo que salió hace poco de los actores que sigo). Después, últimos estrenos, lo que está en emisión, lo que viene y los **Imprescindibles** (lo mejor puntuado de siempre). Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
 - **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto (cada actor lleva a su página y dice en qué otros títulos míos aparece: "También en…"), dónde verlo, **"Si te gustó esto…"** con dramas coreanos parecidos y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**; en lo visto se puede corregir el día en que lo terminé (los capítulos marcados ese mismo día se mueven con la fecha).
 - **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo", la sinopsis del próximo capítulo tapada para no comerme spoilers (en español si TMDB la tiene) y aviso de capítulos que ya salieron y no vi.
 - **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB. **Compartir como imagen** arma una tarjeta formato historia (póster, nota y reseña) para mandar o subir.
@@ -73,6 +73,7 @@ src/
 - **Últimos estrenos:** ordenados del más nuevo al más viejo, por fecha de estreno o primera emisión.
 - **En emisión:** series con capítulos emitidos entre 10 días atrás y 10 días adelante. Para películas: estrenadas en las últimas 6 semanas.
 - **Próximamente:** fecha de estreno futura, de la más cercana a la más lejana.
+- **Imprescindibles:** lo mejor puntuado en TMDB, de mayor a menor. Solo entran series con 200 votos o más y películas con 300 o más, para que no se cuelen títulos desconocidos con pocas notas. Los filtros siguen funcionando (por ejemplo, los mejores thrillers, o los mejores de 2016).
 - **Capítulos:** TMDB no permite filtrar por esto, así que se filtra después de recibir los resultados. Solo aplica a series.
 - **Plataforma:** según lo que TMDB tiene cargado para Argentina, que suele ser poco para dramas coreanos.
 

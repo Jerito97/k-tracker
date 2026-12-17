@@ -1,6 +1,6 @@
 /** Filtros de Explorar ↔ query string. Se usa en el cliente y en el servidor. */
 
-export type Modo = "estrenos" | "emision" | "proximamente";
+export type Modo = "estrenos" | "emision" | "proximamente" | "imprescindibles";
 export type Tipo = "todo" | "tv" | "movie";
 export type Capitulos = "cortas" | "medias" | "largas";
 
@@ -21,6 +21,7 @@ export const MODOS: { valor: Modo; label: string }[] = [
   { valor: "estrenos", label: "Últimos estrenos" },
   { valor: "emision", label: "En emisión" },
   { valor: "proximamente", label: "Próximamente" },
+  { valor: "imprescindibles", label: "Imprescindibles" },
 ];
 
 export const TIPOS: { valor: Tipo; label: string }[] = [
@@ -48,7 +49,7 @@ export function leerFiltros(p: URLSearchParams): EstadoFiltros {
   const tipo = p.get("tipo");
   const cap = p.get("cap");
   return {
-    modo: modo === "emision" || modo === "proximamente" ? modo : "estrenos",
+    modo: modo === "emision" || modo === "proximamente" || modo === "imprescindibles" ? modo : "estrenos",
     tipo: tipo === "tv" || tipo === "movie" ? tipo : "todo",
     genero: p.get("genero") || undefined,
     anio: num(p.get("anio")),

@@ -60,6 +60,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   // La primera página del servidor sirve solo para los filtros con los que se abrió la pantalla.
   const delServidor = useRef(primera ? { qs, datos: primera } : null);
   const sentinela = useRef<HTMLDivElement>(null);
+  const modos = useRef<HTMLDivElement>(null);
   // Última posición de scroll mientras estoy en Explorar. No leo window.scrollY al
   // salir porque para entonces la ficha nueva ya llevó la página arriba de todo.
   const ultimoScroll = useRef(0);
@@ -206,6 +207,17 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   const nombreProveedor = opciones.proveedores.find((p) => p.id === filtros.proveedor)?.nombre;
   const anios = Array.from({ length: opciones.anioMax - 1989 }, (_, i) => opciones.anioMax - i);
 
+  // Con cuatro modos la fila no entra en el ancho del iPhone: deja visible el elegido
+  // (sin mover la página en vertical).
+  useEffect(() => {
+    const fila = modos.current;
+    const on = fila?.querySelector<HTMLElement>(".modo.on");
+    if (!fila || !on) return;
+    const izq = on.offsetLeft - fila.offsetLeft;
+    if (izq < fila.scrollLeft || izq + on.offsetWidth > fila.scrollLeft + fila.clientWidth)
+      fila.scrollTo({ left: izq - 16, behavior: "smooth" });
+  }, [filtros.modo]);
+
   return (
     <>
       <header className="explorar-header">
@@ -248,7 +260,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
       {!resultados && (
         <div className="filtros-barra">
-          <div className="modos" role="tablist">
+          <div className="modos" role="tablist" ref={modos}>
             {MODOS.map((m) => (
               <button
                 key={m.valor}
