@@ -19,6 +19,8 @@ interface Props {
   opciones: OpcionesFiltros;
   /** Primera página ya cargada en el servidor (para los filtros iniciales). */
   primera?: PaginaExplorar | null;
+  /** "Para vos" y "De tus actores" (vienen del servidor, por streaming). */
+  destacados?: React.ReactNode;
 }
 
 export interface PaginaExplorar {
@@ -42,7 +44,7 @@ function lineaPara(modo: Modo, t: TituloResumen): string {
   return anio(t.fecha);
 }
 
-export function Explorar({ iniciales, opciones, primera }: Props) {
+export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   const [filtros, setFiltros] = useState<EstadoFiltros>(iniciales);
   const [datos, setDatos] = useState<PaginaExplorar>(primera ?? { items: [], page: 0, hayMas: true });
   const [cargando, setCargando] = useState(false);
@@ -242,6 +244,8 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
         </label>
       )}
 
+      {!resultados && destacados}
+
       {!resultados && (
         <div className="filtros-barra">
           <div className="modos" role="tablist">
@@ -346,6 +350,7 @@ export function Explorar({ iniciales, opciones, primera }: Props) {
             puntaje={t.puntaje}
             estado={t.estado}
             linea={resultados ? anio(t.fecha) : lineaPara(filtros.modo, t)}
+            insignia={t.actor ? `★ ${t.actor}` : null}
             prioridad={i < 4}
           />
         ))}

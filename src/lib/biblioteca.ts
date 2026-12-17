@@ -169,11 +169,20 @@ export async function quitarEntrada(media: Media, id: number): Promise<void> {
   });
 }
 
+/**
+ * Títulos de una pestaña, con orden y filtros. Con `q` busca por título (en
+ * inglés u original) en toda la lista, sin importar el estado.
+ */
 export async function listar(
   estado: Estado,
-  f: FiltrosLista = { orden: "", tipo: "", genero: "" }
+  f: FiltrosLista = { orden: "", tipo: "", genero: "" },
+  q = ""
 ): Promise<{ titulos: Entrada[]; generos: string[] }> {
   const sql = await db();
+  const patron = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const donde = q.trim()
+    ? sql`(titulo ilike ${patron} or titulo_original ilike ${patron})`
+    : sql`estado = ${estado}`;
   const orden = {
     "": sql`coalesce(terminado_en, actualizado_en) desc`,
     az: sql`lower(titulo) asc`,
@@ -184,13 +193,13 @@ export async function listar(
   }[f.orden];
   const [filas, generos] = await Promise.all([
     sql<Fila[]>`
-      select * from titulos where estado = ${estado}
+      select * from titulos where ${donde}
       ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
       ${f.genero ? sql`and ${f.genero} = any(generos)` : sql``}
       order by ${orden}, lower(titulo)`,
     // Géneros presentes en esta pestaña, para el filtro.
     sql<{ g: string }[]>`
-      select distinct unnest(generos) as g from titulos where estado = ${estado}
+      select distinct unnest(generos) as g from titulos where ${donde}
       ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
       order by g`,
   ]);

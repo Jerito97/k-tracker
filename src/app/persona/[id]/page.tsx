@@ -3,6 +3,8 @@ import { getPersona, TmdbError } from "@/lib/tmdb";
 import { getEstados } from "@/lib/biblioteca";
 import { PosterCard } from "@/components/PosterCard";
 import { Volver } from "@/components/Volver";
+import { SeguirActor } from "@/components/SeguirActor";
+import { sigo } from "@/lib/actores";
 import { anio, fechaCorta } from "@/lib/fechas";
 import type { PersonaDetalle } from "@/lib/types";
 
@@ -28,7 +30,7 @@ function edad(nacimiento: string) {
 export default async function Persona({ params }: { params: { id: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
-  const [p, estados] = await Promise.all([cargar(id), getEstados()]);
+  const [p, estados, siguiendo] = await Promise.all([cargar(id), getEstados(), sigo(id).catch(() => false)]);
   const vistos = p.creditos.filter((c) => estados.get(`${c.media}:${c.id}`) === "vista").length;
 
   return (
@@ -60,6 +62,7 @@ export default async function Persona({ params }: { params: { id: string } }) {
             {p.creditos.length} {p.creditos.length === 1 ? "título coreano" : "títulos coreanos"}
             {vistos > 0 ? ` · viste ${vistos}` : ""}
           </p>
+          <SeguirActor id={id} inicial={siguiendo} />
         </div>
       </header>
 
