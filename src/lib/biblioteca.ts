@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { getDetalle } from "./tmdb";
+import { hoy } from "./fechas";
 import type { Estado, Media } from "./types";
 
 /** Mis datos: lo que agregué a la lista, mis notas, reseñas y capítulos vistos. */
@@ -97,17 +98,19 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
     duracion: d.duracion,
     total_episodios: d.totalEpisodios,
     puntaje_tmdb: d.puntaje,
+    reparto: repartoCorto(d.reparto),
   };
 
   const [f] = await sql<Fila[]>`
     insert into titulos (
       media, tmdb_id, estado, nota, resena,
-      titulo, titulo_original, poster, fecha, generos, duracion, total_episodios, puntaje_tmdb,
+      titulo, titulo_original, poster, fecha, generos, duracion, total_episodios, puntaje_tmdb, reparto,
       terminado_en
     ) values (
       ${media}, ${id}, ${estado}, ${nota}, ${resena},
       ${snapshot.titulo}, ${snapshot.titulo_original}, ${snapshot.poster}, ${snapshot.fecha},
       ${sql.array(snapshot.generos)}, ${snapshot.duracion}, ${snapshot.total_episodios}, ${snapshot.puntaje_tmdb},
+      ${sql.json(snapshot.reparto)},
       ${estado === "vista" ? sql`now()` : null}
     )
     on conflict (media, tmdb_id) do update set
@@ -122,6 +125,7 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
       duracion = excluded.duracion,
       total_episodios = excluded.total_episodios,
       puntaje_tmdb = excluded.puntaje_tmdb,
+      reparto = excluded.reparto,
       actualizado_en = now(),
       terminado_en = case
         when excluded.estado = 'vista' then coalesce(titulos.terminado_en, now())
@@ -129,6 +133,31 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
       end
     returning *`;
   return aEntrada(f);
+}
+
+type RepartoCorto = { id: number; nombre: string; foto: string | null }[];
+
+function repartoCorto(reparto: { id: number; nombre: string; foto: string | null }[]): RepartoCorto {
+  return reparto.slice(0, 10).map(({ id, nombre, foto }) => ({ id, nombre, foto }));
+}
+
+/** Completa el reparto de títulos guardados antes de que existiera la columna (de a pocos). */
+async function completarReparto() {
+  const sql = await db();
+  const faltan = await sql<{ media: Media; tmdb_id: number }[]>`
+    select media, tmdb_id from titulos
+    where reparto is null and estado in ('vista', 'viendo') limit 15`;
+  await Promise.all(
+    faltan.map(async (f) => {
+      try {
+        const d = await getDetalle(f.media, f.tmdb_id);
+        await sql`update titulos set reparto = ${sql.json(repartoCorto(d.reparto))}
+          where media = ${f.media} and tmdb_id = ${f.tmdb_id}`;
+      } catch {
+        /* se reintenta la próxima vez */
+      }
+    })
+  );
 }
 
 export async function quitarEntrada(media: Media, id: number): Promise<void> {
@@ -220,6 +249,11 @@ export interface Stats {
   porAnio: { anio: number; cantidad: number }[];
   /** Años con actividad, para el selector de período. */
   anios: number[];
+  /** Días seguidos mirando algo (capítulos o títulos terminados). */
+  racha: { actual: number; mejor: number };
+  /** El mes con más horas vistas. */
+  mesRecord: { mes: string; minutos: number } | null;
+  actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
 }
 
 const TZ = "America/Argentina/Buenos_Aires";
@@ -238,7 +272,11 @@ export async function getStats(anio?: number): Promise<Stats> {
   const fechaNota = () => sql`coalesce(terminado_en, actualizado_en)`;
   const generoEstados = anio ? sql`estado = 'vista'` : sql`estado in ('vista', 'viendo')`;
 
-  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, anios] = await Promise.all([
+  // No la espero: si faltan repartos se completan en segundo plano y aparecen
+  // en "actores más vistos" la próxima vez, sin demorar esta carga.
+  void completarReparto().catch(() => {});
+
+  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, anios, dias, meses, actores] = await Promise.all([
     sql<{ media: Media; n: number }[]>`
       select media, count(*)::int as n from titulos
       where estado = 'vista' ${enAnio(terminado())} group by media`,
@@ -277,6 +315,28 @@ export async function getStats(anio?: number): Promise<Stats> {
         select terminado_en as f from titulos where terminado_en is not null
         union all select visto_en from episodios_vistos
       ) x order by anio desc`,
+    sql<{ dia: string }[]>`
+      select distinct to_char(f at time zone ${TZ}, 'YYYY-MM-DD') as dia from (
+        select terminado_en as f from titulos where terminado_en is not null
+        union all select visto_en from episodios_vistos
+      ) x where f is not null ${enAnio(sql`f`)} order by dia`,
+    sql<{ mes: string; minutos: number }[]>`
+      select mes, sum(m)::int as minutos from (
+        select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes,
+               coalesce(e.duracion, t.duracion, 60) as m, e.visto_en as f
+        from episodios_vistos e left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+        union all
+        select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0), terminado_en
+        from titulos where media = 'movie' and estado = 'vista' and terminado_en is not null
+      ) x where true ${enAnio(sql`f`)}
+      group by mes order by minutos desc limit 1`,
+    sql<{ id: number; nombre: string; foto: string | null; cantidad: number }[]>`
+      select (a->>'id')::int as id, max(a->>'nombre') as nombre, max(a->>'foto') as foto, count(*)::int as cantidad
+      from titulos, jsonb_array_elements(coalesce(reparto, '[]'::jsonb)) as a
+      where ${generoEstados} ${enAnio(fechaNota())}
+      group by (a->>'id')::int
+      having count(*) > 1
+      order by cantidad desc, nombre limit 5`,
   ]);
 
   const series = vistas.find((v) => v.media === "tv")?.n ?? 0;
@@ -304,5 +364,24 @@ export async function getStats(anio?: number): Promise<Stats> {
     })),
     porAnio,
     anios: anios.map((a) => a.anio),
+    racha: calcularRacha(dias.map((d) => d.dia), anio),
+    mesRecord: meses[0] && meses[0].minutos > 0 ? meses[0] : null,
+    actores,
   };
+}
+
+function calcularRacha(dias: string[], anio?: number): { actual: number; mejor: number } {
+  if (dias.length === 0) return { actual: 0, mejor: 0 };
+  const num = (d: string) => Math.round(new Date(`${d}T12:00:00Z`).getTime() / 86_400_000);
+  let mejor = 1;
+  let corrida = 1;
+  for (let i = 1; i < dias.length; i++) {
+    corrida = num(dias[i]) - num(dias[i - 1]) === 1 ? corrida + 1 : 1;
+    mejor = Math.max(mejor, corrida);
+  }
+  // La racha actual solo cuenta si sigue viva (último día hoy o ayer) y no se filtró otro año.
+  const ultimo = num(dias[dias.length - 1]);
+  const hoyN = num(hoy());
+  const viva = hoyN - ultimo <= 1 && (!anio || String(anio) === hoy().slice(0, 4));
+  return { actual: viva ? corrida : 0, mejor };
 }

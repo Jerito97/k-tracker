@@ -29,6 +29,6 @@ function bloquear(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!entrar|api/entrar|_next/|icons/|manifest.webmanifest|favicon.ico|apple-touch-icon).*)",
+    "/((?!entrar|api/entrar|_next/|icons/|sw.js|manifest.webmanifest|favicon.ico|apple-touch-icon).*)",
   ],
 };

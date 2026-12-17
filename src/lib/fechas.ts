@@ -54,3 +54,12 @@ export function cuandoFue(fecha: string): string {
   if (d < 7) return `el ${DIAS[new Date(`${fecha}T12:00:00Z`).getUTCDay()]}`;
   return `el ${fechaCorta(fecha, true)}`;
 }
+
+/** "Hoy", "Mañana" o "Jueves 18". */
+export function nombreDia(fecha: string): string {
+  const d = diasHasta(fecha);
+  if (d === 0) return "Hoy";
+  if (d === 1) return "Mañana";
+  const dia = DIAS[new Date(`${fecha}T12:00:00Z`).getUTCDay()];
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${Number(fecha.slice(8, 10))}`;
+}
