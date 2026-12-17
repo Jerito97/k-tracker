@@ -2,6 +2,8 @@ import Link from "next/link";
 import { PosterCard } from "@/components/PosterCard";
 import { EstaSemana } from "@/components/EstaSemana";
 import { FiltrosLista } from "@/components/FiltrosLista";
+import { BuscarLista } from "@/components/BuscarLista";
+import { getSeguidos } from "@/lib/actores";
 import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
 import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
@@ -22,23 +24,35 @@ const VACIO: Record<Estado, string> = {
 async function pendientes(ids: number[]): Promise<Map<number, number>> {
   const [vistos, emitidos] = await Promise.all([
     contarEpisodiosVistos(ids),
-    Promise.all(ids.map((id) => getDetalle("tv", id).then(capitulosEmitidos).catch(() => 0))),
+    Promise.all(
+      ids.map((id) =>
+        getDetalle("tv", id)
+          .then(capitulosEmitidos)
+          .catch(() => 0),
+      ),
+    ),
   ]);
   return new Map(ids.map((id, i) => [id, Math.max(0, emitidos[i] - (vistos.get(id) ?? 0))]));
 }
 
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+  const verActores = searchParams.estado === "actores";
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
+  const q = (searchParams.q ?? "").trim().slice(0, 80);
+  const buscando = q.length > 0;
   const filtros = leerFiltrosLista(searchParams);
   const hayFiltros = Boolean(filtros.tipo || filtros.genero);
-  const [{ titulos, generos }, conteo, semana] = await Promise.all([
-    listar(estado, filtros),
+  const [{ titulos, generos }, conteo, semana, seguidos] = await Promise.all([
+    verActores ? Promise.resolve({ titulos: [], generos: [] }) : listar(estado, filtros, q),
     contarPorEstado(),
-    estado === "viendo" ? getSemana().catch(() => []) : Promise.resolve(null),
+    estado === "viendo" && !verActores && !buscando ? getSemana().catch(() => []) : Promise.resolve(null),
+    getSeguidos().catch(() => []),
   ]);
 
-  const series = titulos.filter((t) => t.media === "tv").map((t) => t.id);
-  const sinVer = estado === "viendo" ? await pendientes(series) : new Map<number, number>();
+  const series = titulos.filter((t) => t.media === "tv" && t.estado === "viendo").map((t) => t.id);
+  const sinVer =
+    (estado === "viendo" || buscando) && series.length > 0 ? await pendientes(series) : new Map<number, number>();
+  const activa = buscando ? null : verActores ? "actores" : estado;
 
   return (
     <>
@@ -46,6 +60,7 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
         <p className="pagina-marca">Ramyeon</p>
         <h1 className="pagina-titulo">Mi lista</h1>
         <p className="pagina-sub">Lo que veo, lo que quiero ver y lo que ya vi</p>
+        <BuscarLista q={q} volverA={hrefPestana(estado, filtros.orden, filtros.tipo)} />
       </header>
 
       <nav className="pestanas" aria-label="Estados">
@@ -53,42 +68,88 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
           <Link
             key={e}
             href={hrefPestana(e, filtros.orden, filtros.tipo)}
-            className={`pestana${e === estado ? " on" : ""}`}
-            aria-current={e === estado ? "page" : undefined}
+            className={`pestana${e === activa ? " on" : ""}`}
+            aria-current={e === activa ? "page" : undefined}
             replace
           >
             {ESTADO_LABEL[e]} <span className="pestana-n">{conteo[e]}</span>
           </Link>
         ))}
+        <Link
+          href="/lista?estado=actores"
+          className={`pestana${activa === "actores" ? " on" : ""}`}
+          aria-current={activa === "actores" ? "page" : undefined}
+          replace
+        >
+          Mis actores <span className="pestana-n">{seguidos.length}</span>
+        </Link>
       </nav>
 
-      {semana && <EstaSemana dias={semana} />}
-
-      {(conteo[estado] > 1 || hayFiltros) && <FiltrosLista estado={estado} filtros={filtros} generos={generos} />}
-
-      {titulos.length === 0 ? (
-        <p className="vacio">{hayFiltros ? "Nada con estos filtros." : VACIO[estado]}</p>
+      {verActores && !buscando ? (
+        seguidos.length === 0 ? (
+          <p className="vacio">
+            Todavía no seguís a nadie. Entrá a un actor o actriz desde el reparto de una ficha y tocá “Seguir”.
+          </p>
+        ) : (
+          <ul className="actores actores-seguidos">
+            {seguidos.map((a) => (
+              <li key={a.id}>
+                <Link href={`/persona/${a.id}`} className="actor">
+                  {a.foto ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={a.foto} alt="" loading="lazy" />
+                  ) : (
+                    <span className="actor-vacio">{a.nombre.charAt(0)}</span>
+                  )}
+                  <span className="actor-nombre">{a.nombre}</span>
+                  <span className="actor-n">★</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )
       ) : (
-        <main className="grilla">
-          {titulos.map((t, i) => {
-            const n = sinVer.get(t.id) ?? 0;
-            return (
-              <PosterCard
-                key={`${t.media}:${t.id}`}
-                media={t.media}
-                id={t.id}
-                titulo={t.titulo}
-                tituloOriginal={t.tituloOriginal}
-                poster={t.poster}
-                puntaje={t.puntajeTmdb}
-                miNota={t.nota}
-                linea={anio(t.fecha)}
-                insignia={t.media === "tv" && n > 0 ? `${n} sin ver` : null}
-                prioridad={i < 4}
-              />
-            );
-          })}
-        </main>
+        <>
+          {semana && <EstaSemana dias={semana} />}
+
+          {buscando && (
+            <p className="lista-resultados">
+              {titulos.length === 0
+                ? `Nada en tu lista con “${q}”.`
+                : `${titulos.length} ${titulos.length === 1 ? "resultado" : "resultados"} en toda tu lista`}
+            </p>
+          )}
+
+          {!buscando && (conteo[estado] > 1 || hayFiltros) && (
+            <FiltrosLista estado={estado} filtros={filtros} generos={generos} />
+          )}
+
+          {titulos.length === 0 ? (
+            !buscando && <p className="vacio">{hayFiltros ? "Nada con estos filtros." : VACIO[estado]}</p>
+          ) : (
+            <main className="grilla">
+              {titulos.map((t, i) => {
+                const n = sinVer.get(t.id) ?? 0;
+                return (
+                  <PosterCard
+                    key={`${t.media}:${t.id}`}
+                    media={t.media}
+                    id={t.id}
+                    titulo={t.titulo}
+                    tituloOriginal={t.tituloOriginal}
+                    poster={t.poster}
+                    puntaje={t.puntajeTmdb}
+                    miNota={t.nota}
+                    estado={buscando ? t.estado : null}
+                    linea={anio(t.fecha)}
+                    insignia={t.media === "tv" && n > 0 ? `${n} sin ver` : null}
+                    prioridad={i < 4}
+                  />
+                );
+              })}
+            </main>
+          )}
+        </>
       )}
     </>
   );

@@ -26,3 +26,7 @@ export function quitar(media: Media, id: number) {
 export function marcar(tvId: number, episodios: { temporada: number; episodio: number }[], visto: boolean) {
   return pedir(`/api/episodios/${tvId}`, { method: "POST", body: JSON.stringify({ episodios, visto }) });
 }
+
+export function seguirActor(id: number, seguir: boolean) {
+  return pedir(`/api/actores/${id}`, { method: seguir ? "PUT" : "DELETE" });
+}

@@ -1,6 +1,9 @@
 import { Explorar, type OpcionesFiltros, type PaginaExplorar } from "@/components/Explorar";
 import { explorar, getGeneros, getProveedores } from "@/lib/tmdb";
+import { Suspense } from "react";
 import { getEstados } from "@/lib/biblioteca";
+import { mapaDeSeguidos } from "@/lib/actores";
+import { Destacados } from "@/components/Destacados";
 import { leerFiltros } from "@/lib/filtros";
 import { hoy } from "@/lib/fechas";
 
@@ -28,7 +31,18 @@ export default async function Inicio({
     anioMax: Number(hoy().slice(0, 4)) + 1,
   };
 
-  return <Explorar iniciales={filtros} opciones={opciones} primera={primera} />;
+  return (
+    <Explorar
+      iniciales={filtros}
+      opciones={opciones}
+      primera={primera}
+      destacados={
+        <Suspense fallback={null}>
+          <Destacados />
+        </Suspense>
+      }
+    />
+  );
 }
 
 /**
@@ -38,8 +52,15 @@ export default async function Inicio({
  */
 async function primeraPagina(filtros: ReturnType<typeof leerFiltros>): Promise<PaginaExplorar | null> {
   try {
-    const [{ items, hayMas, page }, estados] = await Promise.all([explorar(filtros, 1), getEstados()]);
-    let conEstado = items.map((i) => ({ ...i, estado: estados.get(`${i.media}:${i.id}`) ?? null }));
+    const [{ items, hayMas, page }, estados, actores] = await Promise.all([
+      explorar(filtros, 1),
+      getEstados(),
+      mapaDeSeguidos(),
+    ]);
+    let conEstado = items.map((i) => {
+      const k = `${i.media}:${i.id}`;
+      return { ...i, estado: estados.get(k) ?? null, actor: actores.get(k) ?? null };
+    });
     if (filtros.ocultarVistas) conEstado = conEstado.filter((i) => i.estado !== "vista");
     return { items: conEstado, hayMas, page };
   } catch {

@@ -55,10 +55,18 @@ const MIGRACIONES = [
   )`,
   // Reparto principal de cada título, para "actores más vistos".
   `alter table titulos add column if not exists reparto jsonb`,
+  // Actores y actrices que sigo.
+  `create table if not exists actores_seguidos (
+    id integer primary key,
+    nombre text not null,
+    foto text,
+    seguido_en timestamptz not null default now()
+  )`,
 ];
 
-/** Columna que agrega la última migración: si existe, no hay nada que hacer. */
+/** Lo que agregaron las últimas migraciones: si existe, no hay nada que hacer. */
 const ULTIMA_COLUMNA = "reparto";
+const ULTIMA_TABLA = "actores_seguidos";
 
 export async function db(): Promise<Sql> {
   const sql = conexion();
@@ -70,7 +78,7 @@ export async function db(): Promise<Sql> {
         select exists (
           select 1 from information_schema.columns
           where table_name = 'titulos' and column_name = ${ULTIMA_COLUMNA}
-        ) and to_regclass('episodios_vistos') is not null as ok`;
+        ) and to_regclass(${ULTIMA_TABLA}) is not null as ok`;
       if (ok) return;
       for (const m of MIGRACIONES) await sql.unsafe(m);
     })().catch((e) => {

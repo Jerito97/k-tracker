@@ -2370,3 +2370,117 @@ img {
 .filtros-lista {
   padding-bottom: 14px;
 }
+
+/* ------------------------------------------- Para vos / De tus actores */
+
+.destacados {
+  padding: 4px 20px 0;
+}
+
+.destacado {
+  margin-bottom: 14px;
+}
+
+.destacado-h {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.carrusel-chico {
+  grid-auto-columns: 124px;
+  gap: 8px;
+}
+
+.carrusel-chico .poster-ko {
+  font-size: 15px;
+}
+
+.carrusel-chico .poster-titulo {
+  font-size: 13.5px;
+}
+
+.carrusel-chico .poster-linea {
+  font-size: 10.5px;
+}
+
+.poster-insignia {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------- seguir actores */
+
+.seguir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 36px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--borde-2);
+  border-radius: 999px;
+  background: var(--blanco);
+  color: var(--tinta);
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.seguir svg {
+  width: 16px;
+  height: 16px;
+  color: var(--acento);
+}
+
+.seguir.on {
+  border-color: transparent;
+  background: var(--acento);
+  color: #fff;
+}
+
+.seguir.on svg {
+  color: #fff;
+}
+
+.seguir:disabled {
+  opacity: 0.7;
+}
+
+.actores-seguidos {
+  padding: 4px 16px 0;
+}
+
+.actores-seguidos .actor-n {
+  color: var(--acento);
+}
+
+/* ------------------------------------------------ buscar en Mi lista */
+
+.lista-buscar-toggle {
+  position: absolute;
+  top: calc(var(--seguro-arriba) + 14px);
+  right: 10px;
+  z-index: 1;
+}
+
+.lista-buscador {
+  margin: 14px 0 4px;
+}
+
+.lista-resultados {
+  margin: 4px 20px 12px;
+  font-size: 13px;
+  color: var(--tinta-2);
+}
+
+.carrusel-chico .poster-linea {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

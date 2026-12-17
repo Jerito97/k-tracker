@@ -31,6 +31,14 @@ export interface TituloResumen {
   puntaje: number | null;
   /** Estado en mi lista, si lo agregué. */
   estado?: Estado | null;
+  /** Actor o actriz que sigo y que actúa en el título. */
+  actor?: string | null;
+}
+
+export interface ActorSeguido {
+  id: number;
+  nombre: string;
+  foto: string | null;
 }
 
 export interface Persona {
