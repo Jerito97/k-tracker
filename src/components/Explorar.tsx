@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PosterCard } from "./PosterCard";
-import { IconoBowl, IconoBuscar, IconoCheck, IconoX, RamaCerezo } from "./Iconos";
+import { IconoBowl, IconoBuscar, IconoFiltros, IconoX, RamaCerezo } from "./Iconos";
+import { HojaFiltros } from "./HojaFiltros";
 import { Desplegable } from "./Desplegable";
 import type { Proveedor, TituloResumen } from "@/lib/types";
-import { CAPITULOS, MODOS, PUNTAJES, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
+import { MODOS, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
 
 export interface OpcionesFiltros {
   generos: string[];
@@ -50,6 +51,8 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [buscadorAbierto, setBuscadorAbierto] = useState(false);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const cerrarHoja = useCallback(() => setHojaAbierta(false), []);
 
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState<TituloResumen[] | null>(null);
@@ -60,7 +63,6 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   // La primera página del servidor sirve solo para los filtros con los que se abrió la pantalla.
   const delServidor = useRef(primera ? { qs, datos: primera } : null);
   const sentinela = useRef<HTMLDivElement>(null);
-  const modos = useRef<HTMLDivElement>(null);
   // Última posición de scroll mientras estoy en Explorar. No leo window.scrollY al
   // salir porque para entonces la ficha nueva ya llevó la página arriba de todo.
   const ultimoScroll = useRef(0);
@@ -204,19 +206,12 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
   const lista = resultados ?? datos.items;
   const soloPelis = filtros.tipo === "movie";
-  const nombreProveedor = opciones.proveedores.find((p) => p.id === filtros.proveedor)?.nombre;
   const anios = Array.from({ length: opciones.anioMax - 1989 }, (_, i) => opciones.anioMax - i);
+  // Los que viven solo en la hoja (Tipo y Género están a la vista).
+  const extras = [filtros.anio, filtros.proveedor, filtros.puntajeMin, filtros.capitulos, filtros.ocultarVistas].filter(
+    Boolean,
+  ).length;
 
-  // Con cuatro modos la fila no entra en el ancho del iPhone: deja visible el elegido
-  // (sin mover la página en vertical).
-  useEffect(() => {
-    const fila = modos.current;
-    const on = fila?.querySelector<HTMLElement>(".modo.on");
-    if (!fila || !on) return;
-    const izq = on.offsetLeft - fila.offsetLeft;
-    if (izq < fila.scrollLeft || izq + on.offsetWidth > fila.scrollLeft + fila.clientWidth)
-      fila.scrollTo({ left: izq - 16, behavior: "smooth" });
-  }, [filtros.modo]);
 
   return (
     <>
@@ -260,7 +255,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
       {!resultados && (
         <div className="filtros-barra">
-          <div className="modos" role="tablist" ref={modos}>
+          <div className="modos" role="tablist">
             {MODOS.map((m) => (
               <button
                 key={m.valor}
@@ -273,7 +268,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
               </button>
             ))}
           </div>
-          <div className="filtros-fila">
+          <div className="filtros-fila filtros-basicos">
             <Desplegable
               label="Tipo"
               valor={filtros.tipo === "todo" ? "" : filtros.tipo}
@@ -291,52 +286,14 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
               todos="Todos los géneros"
               onChange={(v) => cambiar({ genero: v || undefined })}
             />
-            <Desplegable
-              label="Año"
-              valor={filtros.anio ? String(filtros.anio) : ""}
-              opciones={anios.map((a) => ({ valor: String(a), label: String(a) }))}
-              todos="Cualquier año"
-              onChange={(v) => cambiar({ anio: v ? Number(v) : undefined })}
-            />
-            {opciones.proveedores.length > 0 && (
-              <Desplegable
-                label="Plataforma"
-                valor={filtros.proveedor ? String(filtros.proveedor) : ""}
-                texto={nombreProveedor}
-                opciones={opciones.proveedores.map((p) => ({ valor: String(p.id), label: p.nombre }))}
-                todos="Todas (Argentina)"
-                onChange={(v) => cambiar({ proveedor: v ? Number(v) : undefined })}
-              />
-            )}
-            <Desplegable
-              label="Puntaje"
-              valor={filtros.puntajeMin ? String(filtros.puntajeMin) : ""}
-              texto={filtros.puntajeMin ? `★ ${filtros.puntajeMin}+` : null}
-              opciones={PUNTAJES.map((p) => ({ valor: String(p), label: `${p} o más` }))}
-              todos="Cualquier puntaje"
-              onChange={(v) => cambiar({ puntajeMin: v ? Number(v) : undefined })}
-            />
-            {!soloPelis && (
-              <Desplegable
-                label="Capítulos"
-                valor={filtros.capitulos ?? ""}
-                texto={filtros.capitulos ? `${CAPITULOS.find((c) => c.valor === filtros.capitulos)?.label} caps.` : null}
-                opciones={CAPITULOS.map((c) => ({ valor: c.valor, label: c.label }))}
-                todos="Cualquier cantidad"
-                onChange={(v) => cambiar({ capitulos: (v || undefined) as EstadoFiltros["capitulos"] })}
-              />
-            )}
-            <label className="check-pill">
-              Ocultar vistos
-              <input
-                type="checkbox"
-                checked={!!filtros.ocultarVistas}
-                onChange={(e) => cambiar({ ocultarVistas: e.target.checked })}
-              />
-              <span className="check-caja" aria-hidden="true">
-                <IconoCheck />
-              </span>
-            </label>
+            <button
+              className={`boton-filtros${extras > 0 ? " on" : ""}`}
+              aria-label={extras > 0 ? `Más filtros (${extras} activos)` : "Más filtros"}
+              onClick={() => setHojaAbierta(true)}
+            >
+              <IconoFiltros />
+              {extras > 0 && <span className="boton-filtros-n">{extras}</span>}
+            </button>
           </div>
           {filtros.modo === "emision" && soloPelis && (
             <p className="nota-chica">Para películas: estrenadas en las últimas semanas.</p>
@@ -391,6 +348,16 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
       )}
       {resultados && !buscando && resultados.length === 0 && (
         <p className="vacio">No encontré títulos coreanos con ese nombre.</p>
+      )}
+      {hojaAbierta && (
+        <HojaFiltros
+          filtros={filtros}
+          generos={opciones.generos}
+          proveedores={opciones.proveedores}
+          anios={anios}
+          cambiar={cambiar}
+          cerrar={cerrarHoja}
+        />
       )}
     </>
   );
