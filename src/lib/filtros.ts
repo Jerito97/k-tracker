@@ -18,10 +18,10 @@ export interface EstadoFiltros {
 export const FILTROS_INICIALES: EstadoFiltros = { modo: "estrenos", tipo: "todo" };
 
 export const MODOS: { valor: Modo; label: string }[] = [
-  { valor: "estrenos", label: "Últimos estrenos" },
+  { valor: "estrenos", label: "Estrenos" },
   { valor: "emision", label: "En emisión" },
-  { valor: "proximamente", label: "Próximamente" },
-  { valor: "imprescindibles", label: "Imprescindibles" },
+  { valor: "proximamente", label: "Próximos" },
+  { valor: "imprescindibles", label: "Imperdibles" },
 ];
 
 export const TIPOS: { valor: Tipo; label: string }[] = [

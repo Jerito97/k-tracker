@@ -92,6 +92,15 @@ export const IconoCalendario = (p: P) => (
     <path d="m9.5 14.5 1.8 1.8 3.4-3.6" />
   </svg>
 );
+/** Tres líneas con perillas: abre todos los filtros. */
+export const IconoFiltros = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="12" r="2" />
+    <circle cx="17" cy="17" r="2" />
+  </svg>
+);
 export const IconoFlechaAbajo = (p: P) => (
   <svg {...base} {...p}>
     <path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" />
