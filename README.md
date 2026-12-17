@@ -12,7 +12,7 @@ Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
 - **Modo oscuro:** automático, sigue la configuración del iPhone.
 
-Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur.
+Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur **y** habladas en coreano (así no se cuelan producciones coreanas en inglés).
 
 ## Cómo está hecho
 

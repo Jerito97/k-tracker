@@ -22,6 +22,16 @@ import type { Capitulos, EstadoFiltros } from "./filtros";
 const API = process.env.TMDB_API_BASE || "https://api.themoviedb.org/3";
 const IMG = "https://image.tmdb.org/t/p";
 const PAIS = "KR";
+const IDIOMA = "ko";
+
+/**
+ * Un título cuenta como coreano si está hablado en coreano y, cuando TMDB
+ * informa el país de origen (las películas a veces no lo traen), es Corea.
+ */
+function esCoreano(r: { original_language?: string; origin_country?: string[] }): boolean {
+  if (r.original_language !== IDIOMA) return false;
+  return !r.origin_country?.length || r.origin_country.includes(PAIS);
+}
 const REGION = "AR";
 
 export const img = {
@@ -201,7 +211,10 @@ async function discover(media: Media, f: Filtros, genero: Genero | null, page: n
   const params: Record<string, string | number | undefined> = {
     language: "en-US",
     include_adult: "false",
+    // País Y idioma: hay producciones hechas en Corea pero habladas en inglés
+    // (por ejemplo, la animada "The King of Kings") que no son lo que busco.
     with_origin_country: PAIS,
+    with_original_language: IDIOMA,
     page,
   };
 
@@ -313,7 +326,7 @@ function coreanos(lista: ResultadoRaw[], mediaPorDefecto: Media): TituloResumen[
   const out: TituloResumen[] = [];
   for (const r of lista) {
     const media = (r.media_type === "tv" || r.media_type === "movie" ? r.media_type : mediaPorDefecto) as Media;
-    const esKr = r.original_language === "ko" || r.origin_country?.includes(PAIS);
+    const esKr = esCoreano(r);
     const k = `${media}:${r.id}`;
     if (!esKr || !r.poster_path || vistos.has(k)) continue;
     vistos.add(k);
@@ -331,7 +344,7 @@ export async function buscar(query: string): Promise<TituloResumen[]> {
   );
   return data.results
     .filter((r) => r.media_type === "tv" || r.media_type === "movie")
-    .filter((r) => r.original_language === "ko" || r.origin_country?.includes(PAIS))
+    .filter(esCoreano)
     .map((r) => aResumen(r, r.media_type as Media))
     .map(({ popularidad: _p, ...rest }) => rest);
 }
@@ -538,7 +551,7 @@ export async function getPersona(id: number): Promise<PersonaDetalle> {
   for (const c of p.combined_credits?.cast ?? []) {
     if (c.media_type !== "tv" && c.media_type !== "movie") continue;
     const media = c.media_type as Media;
-    const esKr = c.original_language === "ko" || c.origin_country?.includes(PAIS);
+    const esKr = esCoreano(c);
     const k = `${media}:${c.id}`;
     if (!esKr || vistos.has(k)) continue;
     vistos.add(k);
