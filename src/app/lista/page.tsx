@@ -1,5 +1,7 @@
+import { PaginaMarca } from "@/components/PaginaMarca";
 import Link from "next/link";
 import { PosterCard } from "@/components/PosterCard";
+import { RamaCerezo } from "@/components/Iconos";
 import { EstaSemana } from "@/components/EstaSemana";
 import { FiltrosLista } from "@/components/FiltrosLista";
 import { BuscarLista } from "@/components/BuscarLista";
@@ -21,8 +23,8 @@ const VACIO: Record<Estado, string> = {
   abandonada: "Nada abandonado. ¡Bien ahí!",
 };
 
-/** Capítulos ya emitidos que no vi, por serie (solo para las que estoy viendo). */
-async function pendientes(ids: number[]): Promise<Map<number, number>> {
+/** Capítulos vistos y emitidos, por serie (solo para las que estoy viendo). */
+async function progresos(ids: number[]): Promise<Map<number, { vistos: number; emitidos: number }>> {
   const [vistos, emitidos] = await Promise.all([
     contarEpisodiosVistos(ids),
     Promise.all(
@@ -33,7 +35,9 @@ async function pendientes(ids: number[]): Promise<Map<number, number>> {
       ),
     ),
   ]);
-  return new Map(ids.map((id, i) => [id, Math.max(0, emitidos[i] - (vistos.get(id) ?? 0))]));
+  return new Map(
+    ids.map((id, i) => [id, { vistos: Math.min(vistos.get(id) ?? 0, emitidos[i]), emitidos: emitidos[i] }]),
+  );
 }
 
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
@@ -53,14 +57,20 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   ]);
 
   const series = titulos.filter((t) => t.media === "tv" && t.estado === "viendo").map((t) => t.id);
-  const sinVer =
-    (estado === "viendo" || buscando) && series.length > 0 ? await pendientes(series) : new Map<number, number>();
+  const progreso =
+    (estado === "viendo" || buscando) && series.length > 0
+      ? await progresos(series)
+      : new Map<number, { vistos: number; emitidos: number }>();
   const activa = buscando ? null : verActores ? "actores" : estado;
+  // "Ver todos" de Vuelven, en Explorar: solo las vistas que tienen temporada nueva.
+  const soloVuelven = estado === "vista" && !verActores && !buscando && searchParams.vuelven === "1";
+  const mostrados = soloVuelven ? titulos.filter((t) => t.media === "tv" && vuelven.has(t.id)) : titulos;
 
   return (
     <>
-      <header className="pagina-header">
-        <p className="pagina-marca">Ramyeon</p>
+      <header className="pagina-header lista-header">
+        <RamaCerezo className="rama rama-lista" />
+        <PaginaMarca />
         <h1 className="pagina-titulo">Mi lista</h1>
         <p className="pagina-sub">Lo que veo, lo que quiero ver y lo que ya vi</p>
         <BuscarLista q={q} volverA={hrefPestana(estado, filtros.orden, filtros.tipo)} />
@@ -127,12 +137,22 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
             <FiltrosLista estado={estado} filtros={filtros} generos={generos} />
           )}
 
-          {titulos.length === 0 ? (
+          {soloVuelven && (
+            <p className="lista-resultados lista-solo">
+              {mostrados.length === 1 ? "1 serie vuelve" : `${mostrados.length} series vuelven`}
+              <Link href={hrefPestana(estado, filtros.orden, filtros.tipo)} replace className="lista-quitar">
+                Ver todas las vistas
+              </Link>
+            </p>
+          )}
+
+          {mostrados.length === 0 ? (
             !buscando && <p className="vacio">{hayFiltros ? "Nada con estos filtros." : VACIO[estado]}</p>
           ) : (
             <main className="grilla">
-              {titulos.map((t, i) => {
-                const n = sinVer.get(t.id) ?? 0;
+              {mostrados.map((t, i) => {
+                const pr = progreso.get(t.id) ?? null;
+                const n = pr ? pr.emitidos - pr.vistos : 0;
                 return (
                   <PosterCard
                     key={`${t.media}:${t.id}`}
@@ -152,6 +172,8 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                           ? textoVuelta(vuelven.get(t.id)!)
                           : null
                     }
+                    insigniaTono={n > 0 ? "vino" : undefined}
+                    progreso={pr}
                     prioridad={i < 4}
                   />
                 );

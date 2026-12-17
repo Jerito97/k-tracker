@@ -2,7 +2,7 @@ import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
 import type { DiaSemana } from "@/lib/semana";
 import { fechaCorta, nombreDia } from "@/lib/fechas";
-import { IconoCheck } from "./Iconos";
+import { IconoCalendarioAviso, IconoCheck } from "./Iconos";
 
 export function EstaSemana({ dias }: { dias: DiaSemana[] }) {
   return (
@@ -14,8 +14,9 @@ export function EstaSemana({ dias }: { dias: DiaSemana[] }) {
         <span className="seccion-extra">Capítulos que salen</span>
       </div>
       {dias.length === 0 ? (
-        <p className="nota-chica semana-vacia">
-          No sale ningún capítulo en los próximos 7 días de lo que estás viendo o tenés para ver.
+        <p className="semana-vacia">
+          <IconoCalendarioAviso className="semana-vacia-icono" />
+          <span>No hay nuevos capítulos esta semana de lo que estás viendo o tenés pendiente.</span>
         </p>
       ) : (
         <ol className="semana-dias">

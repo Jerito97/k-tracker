@@ -1,3 +1,4 @@
+import { PaginaMarca } from "@/components/PaginaMarca";
 import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
 import { getStats } from "@/lib/biblioteca";
@@ -40,7 +41,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
     <>
       <header className="pagina-header con-skyline">
         <SkylineSeul className="skyline" />
-        <p className="pagina-marca">Ramyeon</p>
+        <PaginaMarca />
         <h1 className="pagina-titulo">Mis estadísticas</h1>
         <div className="pagina-fila">
           <p className="pagina-sub">{periodo ? `Mi ${periodo} de k-dramas y películas` : "Mis k-dramas y películas"}</p>

@@ -95,7 +95,7 @@ export default async function Persona({ params }: { params: { id: string } }) {
                 poster={c.poster}
                 puntaje={c.puntaje}
                 estado={estados.get(`${c.media}:${c.id}`) ?? null}
-                linea={[c.personaje, anio(c.fecha)].filter(Boolean).join(" · ")}
+                linea={[anio(c.fecha), c.personaje].filter(Boolean).join(" · ")}
                 prioridad={i < 4}
               />
             ))}

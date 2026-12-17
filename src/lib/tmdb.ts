@@ -43,6 +43,10 @@ export const img = {
 
 const HORA = 3600;
 const DIA = 86400;
+/** Mínimo de votos en TMDB para entrar en "Imprescindibles". */
+const VOTOS_IMPRESCINDIBLE_TV = 200;
+const VOTOS_IMPRESCINDIBLE_PELI = 300;
+
 
 export class TmdbError extends Error {}
 
@@ -171,6 +175,7 @@ interface ResultadoRaw {
   release_date?: string;
   first_air_date?: string;
   poster_path: string | null;
+  backdrop_path?: string | null;
   vote_average: number;
   vote_count: number;
   popularity: number;
@@ -190,6 +195,7 @@ function aResumen(r: ResultadoRaw, media: Media): ConOrden {
     tituloOriginal: (media === "tv" ? r.original_name : r.original_title) || "",
     fecha: (media === "tv" ? r.first_air_date : r.release_date) || "",
     poster: img.poster(r.poster_path, "w342"),
+    fondo: img.poster(r.backdrop_path, "w780"),
     puntaje: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
     popularidad: r.popularity,
   };
@@ -224,6 +230,12 @@ async function discover(media: Media, f: Filtros, genero: Genero | null, page: n
   } else if (f.modo === "proximamente") {
     params[fechaGte] = sumarDias(h, 1);
     params.sort_by = `${sortFecha}.asc`;
+  } else if (f.modo === "imprescindibles") {
+    // Los mejor puntuados, pero con suficientes votos para que no se cuelen
+    // títulos desconocidos con un 10 de tres personas.
+    params[fechaLte] = h;
+    params.sort_by = "vote_average.desc";
+    params["vote_count.gte"] = tv ? VOTOS_IMPRESCINDIBLE_TV : VOTOS_IMPRESCINDIBLE_PELI;
   } else if (tv) {
     // Series con capítulos emitidos alrededor de hoy.
     params["air_date.gte"] = sumarDias(h, -10);
@@ -245,13 +257,13 @@ async function discover(media: Media, f: Filtros, genero: Genero | null, page: n
   }
   if (f.puntajeMin) {
     params["vote_average.gte"] = f.puntajeMin;
-    params["vote_count.gte"] = 10;
+    params["vote_count.gte"] = Math.max(10, Number(params["vote_count.gte"] ?? 0));
   }
 
   const data = await tmdb<{ results: ResultadoRaw[]; total_pages: number }>(
     `/discover/${media}`,
     params,
-    f.modo === "estrenos" ? 1800 : HORA
+    f.modo === "estrenos" ? 1800 : f.modo === "imprescindibles" ? DIA : HORA
   );
   return {
     items: data.results.map((r) => aResumen(r, media)),
@@ -274,6 +286,7 @@ async function explorarPagina(f: Filtros, medias: Media[], genero: Genero | null
 
   if (f.modo === "estrenos") items.sort((a, b) => b.fecha.localeCompare(a.fecha));
   else if (f.modo === "proximamente") items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  else if (f.modo === "imprescindibles") items.sort((a, b) => (b.puntaje ?? 0) - (a.puntaje ?? 0));
   else items.sort((a, b) => b.popularidad - a.popularidad);
 
   if (f.capitulos) {
@@ -314,7 +327,7 @@ export async function explorar(f: Filtros, desde: number) {
   }
 
   return {
-    items: items.map(({ popularidad: _p, ...rest }) => rest as TituloResumen),
+    items: items.map(({ popularidad: _p, fondo: _f, ...rest }) => rest as TituloResumen),
     hayMas,
     page: Math.min(page, limite),
   };
@@ -346,7 +359,7 @@ export async function buscar(query: string): Promise<TituloResumen[]> {
     .filter((r) => r.media_type === "tv" || r.media_type === "movie")
     .filter(esCoreano)
     .map((r) => aResumen(r, r.media_type as Media))
-    .map(({ popularidad: _p, ...rest }) => rest);
+    .map(({ popularidad: _p, fondo: _f, ...rest }) => rest);
 }
 
 /* ------------------------------------------------------------------- ficha */

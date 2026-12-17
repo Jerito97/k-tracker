@@ -378,6 +378,16 @@ img {
   color: var(--acento);
 }
 
+.bottom-nav-punto {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.bottom-nav-item.on .bottom-nav-punto {
+  background: currentColor;
+}
+
 /* --------------------------------------------------------------- explorar */
 
 .explorar-header {
@@ -558,6 +568,11 @@ img {
   color: var(--tinta-2);
 }
 
+.pill-orden {
+  width: 15px;
+  height: 15px;
+}
+
 .pill-select select {
   position: absolute;
   inset: 0;
@@ -669,20 +684,28 @@ img {
 }
 
 .poster-card {
-  position: relative;
-  display: block;
-  aspect-ratio: 2 / 2.75;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--borde);
   border-radius: var(--radio);
-  background: var(--fondo-3);
-  box-shadow: 0 6px 18px var(--sombra);
-  color: #fff;
+  background: var(--blanco);
+  box-shadow: 0 4px 14px var(--sombra);
+  color: var(--tinta);
   -webkit-touch-callout: none;
   transition: transform 0.18s ease;
 }
 
-.poster-card:active {
+.poster-card:active,
+.fondo-card:active {
   transform: scale(0.98);
+}
+
+.poster-marco {
+  position: relative;
+  aspect-ratio: 2 / 2.7;
+  overflow: hidden;
+  background: var(--fondo-3);
 }
 
 .poster-img {
@@ -699,15 +722,9 @@ img {
   height: 100%;
   padding: 16px;
   text-align: center;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--tinta-3);
-}
-
-.poster-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(20, 8, 14, 0.25) 0%, transparent 18%, transparent 42%, rgba(26, 10, 18, 0.88) 100%);
 }
 
 .poster-arriba {
@@ -716,9 +733,17 @@ img {
   left: 8px;
   right: 8px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
+}
+
+.poster-izq {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
 }
 
 .poster-estado,
@@ -728,7 +753,7 @@ img {
   gap: 5px;
   padding: 3px 9px 3px 7px;
   border-radius: 999px;
-  background: rgba(255, 250, 247, 0.9);
+  background: rgba(255, 250, 247, 0.92);
   color: #2a1a1f;
   font-family: var(--sans);
   font-size: 11px;
@@ -736,10 +761,11 @@ img {
 }
 
 .poster-tag {
-  padding: 3px 8px;
-  background: rgba(30, 12, 20, 0.55);
+  flex: none;
+  padding: 3px 9px;
+  background: rgba(30, 12, 20, 0.6);
   color: #fff;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .dot {
@@ -754,34 +780,32 @@ img {
 .estado-vista .dot { background: var(--verde); }
 .estado-abandonada .dot { background: var(--tinta-3); }
 
-.poster-pie {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 10px 11px 10px;
-}
-
 .poster-insignia {
   display: inline-block;
-  margin-bottom: 6px;
-  padding: 2px 8px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3px 10px;
   border-radius: 999px;
   background: var(--acento);
   color: #fff;
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-}
-
-.poster-ko {
-  overflow: hidden;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 8px rgba(40, 10, 20, 0.2);
+}
+
+.poster-insignia.vino {
+  background: var(--vino-osc);
+}
+
+.poster-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px 11px;
 }
 
 .poster-titulo {
@@ -789,59 +813,160 @@ img {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  margin-top: 1px;
   font-family: var(--display);
   font-size: 18px;
-  font-weight: 600;
-  line-height: 1.1;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-}
-
-.poster-titulo.solo {
-  font-size: 22px;
   font-weight: 700;
+  line-height: 1.1;
 }
 
 .poster-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-top: 6px;
-  font-family: var(--display);
-  font-size: 13.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
+  min-width: 0;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--tinta-2);
+  white-space: nowrap;
 }
 
-.poster-linea {
+.poster-meta > * + *::before {
+  content: "·";
+  margin: 0 5px;
+  color: var(--tinta-3);
+}
+
+.poster-ko {
+  flex: 0 100 auto;
+  min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.poster-ko-sola {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+
+/* Si falta lugar se achica primero el hangul, después la línea; el puntaje nunca. */
+.poster-linea {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.carrusel-chico .poster-ko-sola {
+  display: none;
 }
 
 .poster-puntaje {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
   flex: none;
-  font-size: 17px;
-  font-weight: 700;
-  color: #fff;
+  font-weight: 600;
+  color: var(--tinta);
 }
 
 .poster-puntaje svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
+  margin-right: 3px;
   color: var(--oro);
 }
 
 .poster-puntaje.mio svg {
-  color: #ff9db1;
+  color: var(--acento);
+}
+
+.poster-progreso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--tinta-2);
+}
+
+.poster-barra {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--fondo-3);
+}
+
+.poster-barra > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--vino);
+}
+
+/* Tarjeta horizontal: Vuelven y De tus actores */
+
+.fondo-card {
+  display: block;
+  min-width: 0;
+  color: var(--tinta);
+  scroll-snap-align: start;
+  -webkit-touch-callout: none;
+  transition: transform 0.18s ease;
+}
+
+.fondo-marco {
+  position: relative;
+  height: 128px;
+  overflow: hidden;
+  border-radius: var(--radio);
+  background: var(--fondo-3);
+  box-shadow: 0 4px 14px var(--sombra);
+}
+
+.fondo-marco img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+}
+
+.fondo-marco.sin-fondo img {
+  object-position: center 22%;
+}
+
+.fondo-titulo {
+  overflow: hidden;
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fondo-meta {
+  overflow: hidden;
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--tinta-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fondo-meta > * + *::before {
+  content: "·";
+  margin: 0 5px;
+  color: var(--tinta-3);
 }
 
 .poster-esqueleto {
-  aspect-ratio: 2 / 2.75;
+  aspect-ratio: 2 / 3.45;
   border-radius: var(--radio);
   background: linear-gradient(110deg, var(--fondo-2) 30%, var(--fondo-3) 50%, var(--fondo-2) 70%);
   background-size: 200% 100%;
@@ -2012,8 +2137,10 @@ img {
 .semana {
   margin: 0 16px 18px;
   padding: 16px 16px 6px;
+  border: 1px solid var(--borde);
   border-radius: var(--radio);
-  background: var(--fondo-2);
+  background: var(--blanco);
+  box-shadow: 0 4px 14px var(--sombra);
 }
 
 .semana .seccion-h {
@@ -2022,7 +2149,21 @@ img {
 }
 
 .semana-vacia {
-  margin: 0 0 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 2px 0 12px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--tinta-2);
+}
+
+.semana-vacia-icono {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  color: var(--rosa);
 }
 
 .semana-dias {
@@ -2144,12 +2285,16 @@ img {
   scroll-snap-align: start;
 }
 
-.carrusel .poster-ko {
-  font-size: 18px;
+.carrusel .poster-titulo {
+  font-size: 16px;
 }
 
-.carrusel .poster-titulo {
-  font-size: 15.5px;
+.carrusel .poster-info {
+  padding: 8px 9px 10px;
+}
+
+.carrusel .poster-meta {
+  font-size: 11.5px;
 }
 
 .reparto a {
@@ -2382,35 +2527,47 @@ img {
 }
 
 .destacado-h {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 700;
   line-height: 1.15;
 }
 
 .carrusel-chico {
-  grid-auto-columns: 124px;
-  gap: 8px;
-}
-
-.carrusel-chico .poster-ko {
-  font-size: 15px;
+  grid-auto-columns: 128px;
+  gap: 10px;
 }
 
 .carrusel-chico .poster-titulo {
+  font-family: var(--sans);
   font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.carrusel-chico .poster-linea {
-  font-size: 10.5px;
+.carrusel-fondo {
+  grid-auto-columns: 224px;
+  gap: 12px;
 }
 
-.poster-insignia {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Si hay una sola, ocupa todo el ancho. */
+.carrusel-fondo.uno {
+  grid-auto-columns: 100%;
+}
+
+.destacado-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.destacado-mas {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--vino);
 }
 
 /* ----------------------------------------------------- seguir actores */
@@ -2478,12 +2635,37 @@ img {
   color: var(--tinta-2);
 }
 
-.carrusel-chico .poster-linea {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lista-solo {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
+
+.lista-quitar {
+  color: var(--vino);
+  font-weight: 600;
+}
+
+/* Marca chica con bowl y rama de cerezo (Mi lista, Estadísticas) */
+.pagina-marca {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagina-bowl {
+  width: 28px;
+  height: 24px;
+  margin-top: -4px;
+  color: var(--vino);
+}
+
+.rama-lista {
+  top: calc(var(--seguro-arriba) - 10px);
+  right: 40px;
+  width: 150px;
+}
+
 
 /* ----------------------------------------------- sinopsis sin spoilers */
 

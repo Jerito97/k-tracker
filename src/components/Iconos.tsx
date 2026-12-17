@@ -92,6 +92,18 @@ export const IconoCalendario = (p: P) => (
     <path d="m9.5 14.5 1.8 1.8 3.4-3.6" />
   </svg>
 );
+export const IconoFlechaAbajo = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" />
+  </svg>
+);
+/** Calendario con campanita (Esta semana vacía). */
+export const IconoCalendarioAviso = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12.5 20H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4.5M3.5 9.5h17M8 3v4M16 3v4" />
+    <path d="M15 20.2v-2.6a2.5 2.5 0 0 1 5 0v2.6l.8.8h-6.6zM16.8 22.4h1.4" />
+  </svg>
+);
 export const IconoEstrella = (p: P) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" {...p}>
     <path
