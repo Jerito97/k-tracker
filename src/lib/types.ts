@@ -1,45 +1,101 @@
-export type Estado = "Pendiente" | "Mirando" | "Visto";
+export type Media = "tv" | "movie";
 
-export const ESTADOS: Estado[] = ["Pendiente", "Mirando", "Visto"];
+export type Estado = "para_ver" | "viendo" | "vista" | "abandonada";
 
-export type Tipo = "Serie" | "Película";
+export const ESTADOS: Estado[] = ["viendo", "para_ver", "vista", "abandonada"];
 
-export interface PersonaEstado {
-  estado: Estado | "";
-  nota: number | null;
+export const ESTADO_LABEL: Record<Estado, string> = {
+  para_ver: "Para ver",
+  viendo: "Viendo",
+  vista: "Vista",
+  abandonada: "Abandonada",
+};
+
+export function esEstado(v: unknown): v is Estado {
+  return typeof v === "string" && (ESTADOS as string[]).includes(v);
 }
 
-export interface Titulo {
-  /** Fila real en la sheet (1-indexed, incluye header rows). Se usa para escrituras. */
-  row: number;
+export function esMedia(v: unknown): v is Media {
+  return v === "tv" || v === "movie";
+}
+
+/** Lo mínimo para mostrar una tarjeta de póster. */
+export interface TituloResumen {
+  media: Media;
+  id: number;
   titulo: string;
-  tipo: Tipo | "";
-  resumen: string;
-  notaCritica: number | null;
-  promedio: number | null;
-  personas: Record<string, PersonaEstado>;
-  poster?: string;
+  tituloOriginal: string;
+  /** YYYY-MM-DD (estreno o primera emisión). Puede venir vacío. */
+  fecha: string;
+  poster: string | null;
+  puntaje: number | null;
+  /** Estado en mi lista, si lo agregué. */
+  estado?: Estado | null;
 }
 
 export interface Persona {
+  id: number;
   nombre: string;
-  /** Columna (1-indexed) de "Estado" para esta persona */
-  colEstado: number;
-  /** Columna (1-indexed) de "Nota" para esta persona */
-  colNota: number;
+  personaje: string;
+  foto: string | null;
 }
 
-export interface SheetSchema {
-  personas: Persona[];
-  colTitulo: number;
-  colTipo: number;
-  colResumen: number;
-  colNotaCritica: number;
-  colPromedio: number | null;
-  /** Columna opcional "Poster" (URL). Si no existe en la sheet, se muestra un placeholder. */
-  colPoster: number | null;
-  /** Cuántas filas de encabezado tiene la sheet (1 o 2) */
-  headerRows: number;
-  /** Índice de la última columna usada */
-  lastCol: number;
+export interface Proveedor {
+  id: number;
+  nombre: string;
+  logo: string | null;
+}
+
+export interface Temporada {
+  numero: number;
+  nombre: string;
+  episodios: number;
+  fecha: string | null;
+}
+
+export interface EpisodioRef {
+  temporada: number;
+  episodio: number;
+  fecha: string | null;
+  nombre?: string;
+}
+
+export interface Detalle {
+  media: Media;
+  id: number;
+  titulo: string;
+  tituloOriginal: string;
+  sinopsis: string;
+  /** true si no había sinopsis en español y se usó la de inglés. */
+  sinopsisEnIngles: boolean;
+  poster: string | null;
+  fondo: string | null;
+  generos: string[];
+  puntaje: number | null;
+  votos: number;
+  /** Minutos: duración de la peli, o duración típica de un capítulo. */
+  duracion: number | null;
+  estreno: string | null;
+  ultimaEmision: string | null;
+  estadoProduccion: string | null;
+  cadenas: string[];
+  temporadas: Temporada[];
+  totalEpisodios: number | null;
+  ultimoEpisodio: EpisodioRef | null;
+  proximoEpisodio: EpisodioRef | null;
+  reparto: Persona[];
+  dondeVer: {
+    suscripcion: Proveedor[];
+    alquiler: Proveedor[];
+    compra: Proveedor[];
+    link: string | null;
+  };
+}
+
+export interface Episodio {
+  temporada: number;
+  episodio: number;
+  nombre: string;
+  fecha: string | null;
+  duracion: number | null;
 }

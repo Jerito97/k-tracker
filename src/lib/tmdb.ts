@@ -1,92 +1,485 @@
-export interface TmdbResultado {
-  id: number;
-  titulo: string;
-  year: string;
-  tipo: "Serie" | "Película";
-  poster: string | null;
-  resumen: string;
-  rating: number | null;
-  idiomaOriginal: string;
-}
+import "server-only";
+import type {
+  Detalle,
+  Episodio,
+  EpisodioRef,
+  Media,
+  Persona,
+  Proveedor,
+  TituloResumen,
+} from "./types";
+import { hoy, sumarDias } from "./fechas";
+import type { Capitulos, EstadoFiltros } from "./filtros";
 
-const IMG_BASE = "https://image.tmdb.org/t/p/w500";
+/**
+ * Cliente de TMDB. Solo corre en el servidor: la key nunca llega al navegador.
+ * Todo se pide en inglés (títulos principales en inglés) y la sinopsis se toma
+ * de la traducción al español cuando existe.
+ */
 
-function requireApiKey(): string {
+const API = process.env.TMDB_API_BASE || "https://api.themoviedb.org/3";
+const IMG = "https://image.tmdb.org/t/p";
+const PAIS = "KR";
+const REGION = "AR";
+
+export const img = {
+  poster: (p: string | null | undefined, size = "w500") => (p ? `${IMG}/${size}${p}` : null),
+  fondo: (p: string | null | undefined) => (p ? `${IMG}/w1280${p}` : null),
+  perfil: (p: string | null | undefined) => (p ? `${IMG}/w185${p}` : null),
+  logo: (p: string | null | undefined) => (p ? `${IMG}/w92${p}` : null),
+};
+
+const HORA = 3600;
+const DIA = 86400;
+
+export class TmdbError extends Error {}
+
+async function tmdb<T>(
+  path: string,
+  params: Record<string, string | number | undefined> = {},
+  revalidate = HORA
+): Promise<T> {
   const key = process.env.TMDB_API_KEY;
-  if (!key) {
-    throw new Error("Falta la variable de entorno TMDB_API_KEY. Revisá el README.");
+  if (!key) throw new TmdbError("Falta la variable de entorno TMDB_API_KEY.");
+
+  const url = new URL(API + path);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
   }
-  return key;
+  // Acepta tanto la "API Key" (v3) como el "Read Access Token" (v4).
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (key.startsWith("eyJ")) headers.authorization = `Bearer ${key}`;
+  else url.searchParams.set("api_key", key);
+
+  const res = await fetch(url, { headers, next: { revalidate } });
+  if (!res.ok) {
+    throw new TmdbError(`TMDB respondió ${res.status} en ${path}`);
+  }
+  return (await res.json()) as T;
 }
 
-interface TmdbMultiItem {
+/* ---------------------------------------------------------------- géneros */
+
+interface GeneroRaw {
   id: number;
-  media_type: string;
+  name: string;
+}
+
+export interface Genero {
+  nombre: string;
+  tv: number[];
+  movie: number[];
+}
+
+/** Géneros de TV y cine que TMDB tiene separados, unificados para un solo filtro. */
+const GRUPOS: Genero[] = [
+  { nombre: "Acción y aventura", tv: [10759], movie: [28, 12] },
+  { nombre: "Ciencia ficción y fantasía", tv: [10765], movie: [878, 14] },
+  { nombre: "Bélica y política", tv: [10768], movie: [10752] },
+];
+const OCULTOS = new Set([10763, 10764, 10766, 10767, 10770]); // noticias, reality, telenovela, talk, TV movie
+
+let generosEs: Promise<{ tv: GeneroRaw[]; movie: GeneroRaw[] }> | null = null;
+
+function generosCrudos() {
+  if (!generosEs) {
+    generosEs = Promise.all([
+      tmdb<{ genres: GeneroRaw[] }>("/genre/tv/list", { language: "es-ES" }, DIA),
+      tmdb<{ genres: GeneroRaw[] }>("/genre/movie/list", { language: "es-ES" }, DIA),
+    ])
+      .then(([tv, movie]) => ({ tv: tv.genres, movie: movie.genres }))
+      .catch((e) => {
+        generosEs = null;
+        throw e;
+      });
+  }
+  return generosEs;
+}
+
+function capitalizar(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export async function getGeneros(): Promise<Genero[]> {
+  const { tv, movie } = await generosCrudos();
+  const agrupados = new Set(GRUPOS.flatMap((g) => [...g.tv.map((i) => `tv${i}`), ...g.movie.map((i) => `m${i}`)]));
+  const porNombre = new Map<string, Genero>();
+  for (const g of tv) {
+    if (OCULTOS.has(g.id) || agrupados.has(`tv${g.id}`)) continue;
+    const nombre = capitalizar(g.name);
+    porNombre.set(nombre.toLowerCase(), { nombre, tv: [g.id], movie: [] });
+  }
+  for (const g of movie) {
+    if (OCULTOS.has(g.id) || agrupados.has(`m${g.id}`)) continue;
+    const nombre = capitalizar(g.name);
+    const ya = porNombre.get(nombre.toLowerCase());
+    if (ya) ya.movie.push(g.id);
+    else porNombre.set(nombre.toLowerCase(), { nombre, tv: [], movie: [g.id] });
+  }
+  return [...GRUPOS, ...porNombre.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+async function nombreGenero(media: Media, id: number, fallback: string): Promise<string> {
+  try {
+    const crudos = await generosCrudos();
+    const g = crudos[media].find((x) => x.id === id);
+    return g ? capitalizar(g.name) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/* ------------------------------------------------------------ plataformas */
+
+export async function getProveedores(): Promise<Proveedor[]> {
+  type Raw = { provider_id: number; provider_name: string; logo_path: string | null; display_priorities?: Record<string, number> };
+  const [tv, movie] = await Promise.all([
+    tmdb<{ results: Raw[] }>("/watch/providers/tv", { watch_region: REGION, language: "es-ES" }, DIA),
+    tmdb<{ results: Raw[] }>("/watch/providers/movie", { watch_region: REGION, language: "es-ES" }, DIA),
+  ]);
+  const vistos = new Map<number, Raw>();
+  for (const p of [...tv.results, ...movie.results]) if (!vistos.has(p.provider_id)) vistos.set(p.provider_id, p);
+  return [...vistos.values()]
+    .sort((a, b) => (a.display_priorities?.[REGION] ?? 999) - (b.display_priorities?.[REGION] ?? 999))
+    .slice(0, 20)
+    .map((p) => ({ id: p.provider_id, nombre: p.provider_name, logo: img.logo(p.logo_path) }));
+}
+
+/* ---------------------------------------------------------------- explorar */
+
+type Filtros = Omit<EstadoFiltros, "ocultarVistas">;
+
+interface ResultadoRaw {
+  id: number;
+  media_type?: string;
   title?: string;
   name?: string;
+  original_title?: string;
+  original_name?: string;
   release_date?: string;
   first_air_date?: string;
   poster_path: string | null;
-  overview: string;
   vote_average: number;
   vote_count: number;
+  popularity: number;
   original_language?: string;
+  origin_country?: string[];
 }
 
-export async function buscarTitulos(query: string, language = "es-ES"): Promise<TmdbResultado[]> {
-  const apiKey = requireApiKey();
-  const url = `https://api.themoviedb.org/3/search/multi?api_key=${apiKey}&query=${encodeURIComponent(
-    query
-  )}&language=${language}&include_adult=false`;
-  const res = await fetch(url);
-  const data = await res.json();
-  const results = (data.results || []) as TmdbMultiItem[];
+interface ConOrden extends TituloResumen {
+  popularidad: number;
+}
 
-  return results
-    .filter((r) => r.media_type === "movie" || r.media_type === "tv")
-    .map((r) => {
-      const titulo = r.title || r.name || "";
-      const fecha = r.release_date || r.first_air_date || "";
-      return {
-        id: r.id,
-        titulo,
-        year: fecha ? fecha.slice(0, 4) : "",
-        tipo: r.media_type === "tv" ? "Serie" : "Película",
-        poster: r.poster_path ? IMG_BASE + r.poster_path : null,
-        resumen: r.overview || "",
-        rating: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
-        idiomaOriginal: r.original_language || "",
-      };
+function aResumen(r: ResultadoRaw, media: Media): ConOrden {
+  return {
+    media,
+    id: r.id,
+    titulo: (media === "tv" ? r.name : r.title) || r.original_name || r.original_title || "",
+    tituloOriginal: (media === "tv" ? r.original_name : r.original_title) || "",
+    fecha: (media === "tv" ? r.first_air_date : r.release_date) || "",
+    poster: img.poster(r.poster_path),
+    puntaje: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
+    popularidad: r.popularity,
+  };
+}
+
+function rangoCapitulos(c: Capitulos): [number, number] {
+  if (c === "cortas") return [1, 12];
+  if (c === "medias") return [13, 20];
+  return [21, 10_000];
+}
+
+async function discover(media: Media, f: Filtros, genero: Genero | null, page: number) {
+  const tv = media === "tv";
+  const fechaGte = tv ? "first_air_date.gte" : "primary_release_date.gte";
+  const fechaLte = tv ? "first_air_date.lte" : "primary_release_date.lte";
+  const sortFecha = tv ? "first_air_date" : "primary_release_date";
+  const h = hoy();
+
+  const params: Record<string, string | number | undefined> = {
+    language: "en-US",
+    include_adult: "false",
+    with_origin_country: PAIS,
+    page,
+  };
+
+  if (f.modo === "estrenos") {
+    params[fechaLte] = h;
+    params.sort_by = `${sortFecha}.desc`;
+  } else if (f.modo === "proximamente") {
+    params[fechaGte] = sumarDias(h, 1);
+    params.sort_by = `${sortFecha}.asc`;
+  } else if (tv) {
+    // Series con capítulos emitidos alrededor de hoy.
+    params["air_date.gte"] = sumarDias(h, -10);
+    params["air_date.lte"] = sumarDias(h, 10);
+    params.sort_by = "popularity.desc";
+  } else {
+    // Para pelis, "en emisión" = estrenadas en las últimas semanas.
+    params[fechaGte] = sumarDias(h, -45);
+    params[fechaLte] = h;
+    params.sort_by = "popularity.desc";
+  }
+
+  if (!tv) params["with_runtime.gte"] = 40; // deja afuera cortos
+  if (genero) params.with_genres = genero[media].join("|");
+  if (f.anio) params[tv ? "first_air_date_year" : "primary_release_year"] = f.anio;
+  if (f.proveedor) {
+    params.with_watch_providers = f.proveedor;
+    params.watch_region = REGION;
+  }
+  if (f.puntajeMin) {
+    params["vote_average.gte"] = f.puntajeMin;
+    params["vote_count.gte"] = 10;
+  }
+
+  const data = await tmdb<{ results: ResultadoRaw[]; total_pages: number }>(
+    `/discover/${media}`,
+    params,
+    f.modo === "estrenos" ? 1800 : HORA
+  );
+  return {
+    items: data.results.map((r) => aResumen(r, media)),
+    hayMas: page < Math.min(data.total_pages, 500),
+  };
+}
+
+async function totalEpisodios(id: number): Promise<number | null> {
+  try {
+    const d = await tmdb<{ number_of_episodes?: number }>(`/tv/${id}`, { language: "en-US" }, DIA);
+    return d.number_of_episodes ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function explorarPagina(f: Filtros, medias: Media[], genero: Genero | null, page: number) {
+  const partes = await Promise.all(medias.map((m) => discover(m, f, genero, page)));
+  let items = partes.flatMap((p) => p.items).filter((i) => i.poster);
+
+  if (f.modo === "estrenos") items.sort((a, b) => b.fecha.localeCompare(a.fecha));
+  else if (f.modo === "proximamente") items.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  else items.sort((a, b) => b.popularidad - a.popularidad);
+
+  if (f.capitulos) {
+    const [min, max] = rangoCapitulos(f.capitulos);
+    const totales = await Promise.all(items.map((i) => totalEpisodios(i.id)));
+    items = items.filter((_, idx) => {
+      const n = totales[idx];
+      return n != null && n >= min && n <= max;
     });
-}
-
-function normalizarTitulo(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  }
+  return { items, hayMas: partes.some((p) => p.hayMas) };
 }
 
 /**
- * Elige, entre los resultados de una búsqueda, el que mejor matchea un título
- * y tipo ya conocidos (para el backfill de pósters). Solo acepta coincidencias
- * de título EXACTAS (ignorando mayúsculas/acentos/puntuación) para no pisar un
- * póster con el de una serie/película homónima de otro país; entre varias
- * coincidencias exactas, prioriza el mismo Tipo y el idioma original coreano.
+ * Una "página" de Explorar. Si un filtro que se aplica después (capítulos) deja
+ * pocos resultados, sigue pidiendo hasta 3 páginas de TMDB.
+ * Devuelve la última página de TMDB usada, para pedir la siguiente.
  */
-export function elegirMejorMatch(
-  resultados: TmdbResultado[],
-  tituloBuscado: string,
-  tipoBuscado: string
-): TmdbResultado | null {
-  const norm = normalizarTitulo(tituloBuscado);
-  const exactos = resultados.filter((r) => r.poster && normalizarTitulo(r.titulo) === norm);
-  if (exactos.length === 0) return null;
+export async function explorar(f: Filtros, desde: number) {
+  const generos = f.genero ? await getGeneros() : [];
+  const genero = f.genero ? generos.find((g) => g.nombre === f.genero) ?? null : null;
 
-  const puntaje = (r: TmdbResultado) =>
-    (r.tipo === tipoBuscado ? 2 : 0) + (r.idiomaOriginal === "ko" ? 1 : 0);
+  // El filtro de capítulos solo tiene sentido en series.
+  let medias: Media[] = f.tipo === "todo" ? ["tv", "movie"] : [f.tipo];
+  if (f.capitulos) medias = medias.filter((m) => m === "tv");
+  if (genero) medias = medias.filter((m) => genero[m].length > 0);
+  if (medias.length === 0) return { items: [] as TituloResumen[], hayMas: false, page: desde };
 
-  return exactos.slice().sort((a, b) => puntaje(b) - puntaje(a))[0];
+  const items: ConOrden[] = [];
+  let page = desde;
+  let hayMas = true;
+  const limite = f.capitulos ? desde + 2 : desde;
+  for (; page <= limite; page++) {
+    const r = await explorarPagina(f, medias, genero, page);
+    items.push(...r.items);
+    hayMas = r.hayMas;
+    if (!hayMas || items.length >= 10) break;
+  }
+
+  return {
+    items: items.map(({ popularidad: _p, ...rest }) => rest as TituloResumen),
+    hayMas,
+    page: Math.min(page, limite),
+  };
+}
+
+export async function buscar(query: string): Promise<TituloResumen[]> {
+  const data = await tmdb<{ results: ResultadoRaw[] }>(
+    "/search/multi",
+    { query, language: "en-US", include_adult: "false" },
+    HORA
+  );
+  return data.results
+    .filter((r) => r.media_type === "tv" || r.media_type === "movie")
+    .filter((r) => r.original_language === "ko" || r.origin_country?.includes(PAIS))
+    .map((r) => aResumen(r, r.media_type as Media))
+    .map(({ popularidad: _p, ...rest }) => rest);
+}
+
+/* ------------------------------------------------------------------- ficha */
+
+interface DetalleRaw {
+  id: number;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  genres: GeneroRaw[];
+  vote_average: number;
+  vote_count: number;
+  runtime?: number;
+  episode_run_time?: number[];
+  release_date?: string;
+  first_air_date?: string;
+  last_air_date?: string;
+  status?: string;
+  networks?: { name: string }[];
+  number_of_episodes?: number;
+  seasons?: { season_number: number; name: string; episode_count: number; air_date: string | null }[];
+  last_episode_to_air?: EpisodioRaw | null;
+  next_episode_to_air?: EpisodioRaw | null;
+  credits?: { cast: { id: number; name: string; character: string; profile_path: string | null; order: number }[] };
+  translations?: {
+    translations: { iso_639_1: string; iso_3166_1: string; data: { overview?: string } }[];
+  };
+  "watch/providers"?: {
+    results: Record<
+      string,
+      {
+        link?: string;
+        flatrate?: ProveedorRaw[];
+        rent?: ProveedorRaw[];
+        buy?: ProveedorRaw[];
+      }
+    >;
+  };
+}
+
+interface EpisodioRaw {
+  season_number: number;
+  episode_number: number;
+  air_date: string | null;
+  name?: string;
+  runtime?: number | null;
+}
+
+interface ProveedorRaw {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string | null;
+}
+
+const ESTADO_PRODUCCION: Record<string, string> = {
+  "Returning Series": "En emisión",
+  Ended: "Finalizada",
+  Canceled: "Cancelada",
+  "In Production": "En producción",
+  Planned: "Anunciada",
+  Pilot: "Piloto",
+  Released: "Estrenada",
+  "Post Production": "Posproducción",
+  Rumored: "Rumoreada",
+};
+
+function sinopsisEnEspanol(d: DetalleRaw): string {
+  const tr = d.translations?.translations ?? [];
+  const es = (pais: string | null) =>
+    tr.find((t) => t.iso_639_1 === "es" && (pais === null || t.iso_3166_1 === pais))?.data.overview?.trim();
+  return es("MX") || es("AR") || es("ES") || es(null) || "";
+}
+
+function aEpisodioRef(e: EpisodioRaw | null | undefined): EpisodioRef | null {
+  if (!e) return null;
+  return { temporada: e.season_number, episodio: e.episode_number, fecha: e.air_date, nombre: e.name };
+}
+
+function aProveedores(list: ProveedorRaw[] | undefined): Proveedor[] {
+  return (list ?? []).map((p) => ({ id: p.provider_id, nombre: p.provider_name, logo: img.logo(p.logo_path) }));
+}
+
+export async function getDetalle(media: Media, id: number): Promise<Detalle> {
+  const d = await tmdb<DetalleRaw>(
+    `/${media}/${id}`,
+    { language: "en-US", append_to_response: "credits,translations,watch/providers" },
+    HORA * 3
+  );
+  const tv = media === "tv";
+  const es = sinopsisEnEspanol(d);
+  const generos = await Promise.all(d.genres.map((g) => nombreGenero(media, g.id, g.name)));
+  const ar = d["watch/providers"]?.results?.[REGION];
+
+  const reparto: Persona[] = (d.credits?.cast ?? [])
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 15)
+    .map((c) => ({ id: c.id, nombre: c.name, personaje: c.character, foto: img.perfil(c.profile_path) }));
+
+  return {
+    media,
+    id: d.id,
+    titulo: (tv ? d.name : d.title) || "",
+    tituloOriginal: (tv ? d.original_name : d.original_title) || "",
+    sinopsis: es || d.overview || "",
+    sinopsisEnIngles: !es && !!d.overview,
+    poster: img.poster(d.poster_path, "w780"),
+    fondo: img.fondo(d.backdrop_path),
+    generos,
+    puntaje: d.vote_count > 0 ? Math.round(d.vote_average * 10) / 10 : null,
+    votos: d.vote_count,
+    duracion: tv ? d.episode_run_time?.[0] ?? d.last_episode_to_air?.runtime ?? null : d.runtime || null,
+    estreno: (tv ? d.first_air_date : d.release_date) || null,
+    ultimaEmision: tv ? d.last_air_date || null : null,
+    estadoProduccion: d.status ? ESTADO_PRODUCCION[d.status] ?? d.status : null,
+    cadenas: (d.networks ?? []).map((n) => n.name),
+    temporadas: (d.seasons ?? [])
+      .filter((s) => s.season_number > 0 && s.episode_count > 0)
+      .map((s) => ({ numero: s.season_number, nombre: s.name, episodios: s.episode_count, fecha: s.air_date })),
+    totalEpisodios: tv ? d.number_of_episodes ?? null : null,
+    ultimoEpisodio: aEpisodioRef(d.last_episode_to_air),
+    proximoEpisodio: aEpisodioRef(d.next_episode_to_air),
+    reparto,
+    dondeVer: {
+      suscripcion: aProveedores(ar?.flatrate),
+      alquiler: aProveedores(ar?.rent),
+      compra: aProveedores(ar?.buy),
+      link: ar?.link ?? null,
+    },
+  };
+}
+
+export async function getTemporada(tvId: number, numero: number): Promise<Episodio[]> {
+  const data = await tmdb<{ episodes: EpisodioRaw[] }>(
+    `/tv/${tvId}/season/${numero}`,
+    { language: "en-US" },
+    HORA * 3
+  );
+  return data.episodes.map((e) => ({
+    temporada: e.season_number,
+    episodio: e.episode_number,
+    nombre: e.name || `Capítulo ${e.episode_number}`,
+    fecha: e.air_date,
+    duracion: e.runtime ?? null,
+  }));
+}
+
+/** Todas las temporadas regulares de una serie (sin especiales). */
+export async function getTodosLosEpisodios(detalle: Detalle): Promise<Episodio[]> {
+  const temporadas = await Promise.all(
+    detalle.temporadas.slice(0, 20).map((t) => getTemporada(detalle.id, t.numero).catch(() => [] as Episodio[]))
+  );
+  return temporadas.flat();
+}
+
+/** Cuántos capítulos ya se emitieron, según el último episodio emitido. */
+export function capitulosEmitidos(detalle: Detalle): number {
+  const u = detalle.ultimoEpisodio;
+  if (!u) return 0;
+  const anteriores = detalle.temporadas
+    .filter((t) => t.numero < u.temporada)
+    .reduce((acc, t) => acc + t.episodios, 0);
+  return anteriores + u.episodio;
 }

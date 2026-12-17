@@ -1,49 +1,43 @@
-import type { Metadata } from "next";
-import { Manrope, Instrument_Serif } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { PersonProvider } from "@/context/PersonContext";
-import { ToastProvider } from "@/context/ToastContext";
-import { PersonGate } from "@/components/PersonGate";
 import { BottomNav } from "@/components/BottomNav";
 
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-manrope",
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument-serif",
-});
-
 export const metadata: Metadata = {
-  title: "K-Tracker",
-  description: "Trackeá k-dramas y películas coreanas con tus amigas",
+  title: "Ramyeon · 라면",
+  description: "Mi tracker de k-dramas y películas coreanas",
+  applicationName: "Ramyeon",
+  appleWebApp: { capable: true, title: "Ramyeon", statusBarStyle: "default" },
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  formatDetection: { telephone: false },
 };
 
-export const viewport = {
+export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f8efea",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${manrope.variable} ${instrumentSerif.variable}`}>
+    <html lang="es-AR">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* Cormorant Garamond para títulos latinos; Noto Serif KR para hangul y texto (Google la sirve en partes). */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- en App Router el layout aplica a todas las páginas */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Noto+Serif+KR:wght@400;500;600;700&display=swap"
+        />
+        <link rel="preconnect" href="https://image.tmdb.org" />
+      </head>
       <body>
-        <div className="page-backdrop">
-          <div className="phone-frame">
-            <PersonProvider>
-              <ToastProvider>
-                <PersonGate>{children}</PersonGate>
-                <BottomNav />
-              </ToastProvider>
-            </PersonProvider>
-          </div>
-        </div>
+        <div className="app">{children}</div>
+        <BottomNav />
       </body>
     </html>
   );
