@@ -326,16 +326,18 @@ export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], 
 export interface Stats {
   vistas: { total: number; series: number; pelis: number };
   capitulos: number;
+  /** Series distintas de las que vi capítulos en el período. */
+  seriesConCapitulos: number;
   minutos: number;
   /** Géneros con su porcentaje sobre el total, y el póster de mi título mejor puntuado de ese género. */
   generos: { genero: string; cantidad: number; porcentaje: number; nota: number | null; poster: string | null }[];
   promedio: { mio: number | null; tmdb: number | null; cantidad: number };
   diferencias: { media: Media; id: number; titulo: string; poster: string | null; nota: number; tmdb: number }[];
-  porAnio: { anio: number; cantidad: number }[];
+  /** Mes a mes: los 12 del año elegido, o los últimos 12 si es "todo el tiempo". */
+  porMes: { mes: string; minutos: number; titulos: number }[];
   /** Años con actividad, para el selector de período. */
   anios: number[];
   /** Días seguidos mirando algo (capítulos o títulos terminados). */
-  racha: { actual: number; mejor: number };
   /** El mes con más horas vistas. */
   mesRecord: { mes: string; minutos: number } | null;
   actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
@@ -347,6 +349,17 @@ export interface Stats {
  * Con año: cuenta lo que terminé ese año y los capítulos que vi ese año.
  * Sin año: lo terminado, y para géneros también lo que estoy viendo.
  */
+/** Los 12 meses (YYYY-MM) del gráfico: los del año pedido, o los últimos 12 hasta este mes. */
+function rangoMeses(anio?: number): string[] {
+  const dosDigitos = (n: number) => String(n).padStart(2, "0");
+  if (anio) return Array.from({ length: 12 }, (_, i) => `${anio}-${dosDigitos(i + 1)}`);
+  const [a, m] = hoy().split("-").map(Number);
+  return Array.from({ length: 12 }, (_, i) => {
+    const total = a * 12 + (m - 1) - (11 - i);
+    return `${Math.floor(total / 12)}-${dosDigitos((total % 12) + 1)}`;
+  });
+}
+
 export async function getStats(anio?: number): Promise<Stats> {
   const sql = await db();
   type Fragmento = any; // fragmento SQL de postgres.js (los tipos genéricos no lo aceptan bien)
@@ -360,15 +373,20 @@ export async function getStats(anio?: number): Promise<Stats> {
   // en "actores más vistos" la próxima vez, sin demorar esta carga.
   void completarReparto().catch(() => {});
 
-  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, anios, dias, meses, actores] = await Promise.all([
+  const mesesDelGrafico = rangoMeses(anio);
+  const desde = mesesDelGrafico[0];
+  const hasta = mesesDelGrafico[mesesDelGrafico.length - 1];
+
+  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, anios, meses, actores, minutosMes, titulosMes] = await Promise.all([
     sql<{ media: Media; n: number }[]>`
       select media, count(*)::int as n from titulos
       where estado = 'vista' ${enAnio(terminado())} group by media`,
     sql<{ m: number }[]>`
       select coalesce(sum(duracion), 0)::int as m from titulos
       where media = 'movie' and estado = 'vista' ${enAnio(terminado())}`,
-    sql<{ n: number; m: number }[]>`
-      select count(*)::int as n, coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as m
+    sql<{ n: number; m: number; series: number }[]>`
+      select count(*)::int as n, coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as m,
+        count(distinct e.tv_id)::int as series
       from episodios_vistos e
       left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
       where true ${enAnio(sql`e.visto_en`)}`,
@@ -390,20 +408,11 @@ export async function getStats(anio?: number): Promise<Stats> {
       select media, tmdb_id, titulo, poster, nota, puntaje_tmdb from titulos
       where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}
       order by abs(nota - puntaje_tmdb) desc limit 3`,
-    sql<{ anio: number; cantidad: number }[]>`
-      select extract(year from terminado_en at time zone ${TZ})::int as anio, count(*)::int as cantidad
-      from titulos where estado = 'vista' and terminado_en is not null
-      group by anio order by anio`,
     sql<{ anio: number }[]>`
       select distinct extract(year from f at time zone ${TZ})::int as anio from (
         select terminado_en as f from titulos where terminado_en is not null
         union all select visto_en from episodios_vistos
       ) x order by anio desc`,
-    sql<{ dia: string }[]>`
-      select distinct to_char(f at time zone ${TZ}, 'YYYY-MM-DD') as dia from (
-        select terminado_en as f from titulos where terminado_en is not null
-        union all select visto_en from episodios_vistos
-      ) x where f is not null ${enAnio(sql`f`)} order by dia`,
     sql<{ mes: string; minutos: number }[]>`
       select mes, sum(m)::int as minutos from (
         select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes,
@@ -421,7 +430,23 @@ export async function getStats(anio?: number): Promise<Stats> {
       group by (a->>'id')::int
       having count(*) > 1
       order by cantidad desc, nombre limit 5`,
+    sql<{ mes: string; minutos: number }[]>`
+      select mes, sum(m)::int as minutos from (
+        select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes, coalesce(e.duracion, t.duracion, 60) as m
+        from episodios_vistos e left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+        union all
+        select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0)
+        from titulos where media = 'movie' and estado = 'vista' and terminado_en is not null
+      ) x where mes between ${desde} and ${hasta}
+      group by mes`,
+    sql<{ mes: string; n: number }[]>`
+      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') as mes, count(*)::int as n
+      from titulos where estado = 'vista' and terminado_en is not null
+        and to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta}
+      group by mes`,
   ]);
+  const minPorMes = new Map(minutosMes.map((m) => [m.mes, m.minutos]));
+  const titPorMes = new Map(titulosMes.map((m) => [m.mes, m.n]));
 
   const series = vistas.find((v) => v.media === "tv")?.n ?? 0;
   const pelis = vistas.find((v) => v.media === "movie")?.n ?? 0;
@@ -429,6 +454,7 @@ export async function getStats(anio?: number): Promise<Stats> {
   return {
     vistas: { total: series + pelis, series, pelis },
     capitulos: episodios[0]?.n ?? 0,
+    seriesConCapitulos: episodios[0]?.series ?? 0,
     minutos: (minutosPelis[0]?.m ?? 0) + (episodios[0]?.m ?? 0),
     generos: generos.map((g) => ({
       genero: g.genero,
@@ -446,26 +472,9 @@ export async function getStats(anio?: number): Promise<Stats> {
       nota: d.nota,
       tmdb: d.puntaje_tmdb,
     })),
-    porAnio,
+    porMes: mesesDelGrafico.map((mes) => ({ mes, minutos: minPorMes.get(mes) ?? 0, titulos: titPorMes.get(mes) ?? 0 })),
     anios: anios.map((a) => a.anio),
-    racha: calcularRacha(dias.map((d) => d.dia), anio),
     mesRecord: meses[0] && meses[0].minutos > 0 ? meses[0] : null,
     actores,
   };
-}
-
-function calcularRacha(dias: string[], anio?: number): { actual: number; mejor: number } {
-  if (dias.length === 0) return { actual: 0, mejor: 0 };
-  const num = (d: string) => Math.round(new Date(`${d}T12:00:00Z`).getTime() / 86_400_000);
-  let mejor = 1;
-  let corrida = 1;
-  for (let i = 1; i < dias.length; i++) {
-    corrida = num(dias[i]) - num(dias[i - 1]) === 1 ? corrida + 1 : 1;
-    mejor = Math.max(mejor, corrida);
-  }
-  // La racha actual solo cuenta si sigue viva (último día hoy o ayer) y no se filtró otro año.
-  const ultimo = num(dias[dias.length - 1]);
-  const hoyN = num(hoy());
-  const viva = hoyN - ultimo <= 1 && (!anio || String(anio) === hoy().slice(0, 4));
-  return { actual: viva ? corrida : 0, mejor };
 }

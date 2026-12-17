@@ -8,7 +8,7 @@ Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable
 - **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB. **Compartir como imagen** arma una tarjeta formato historia (póster, nota y reseña) para mandar o subir.
 - **Mi lista:** pestañas por estado, con orden (más recientes, A–Z, mi nota, puntaje de TMDB, más nuevos, los que agregué primero) y filtros por tipo y género. La lupa busca por título en toda la lista, y la pestaña **Mis actores** muestra a quienes sigo. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, las vistas que vuelven dicen "Vuelve: T2 · fecha", y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
 - **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi. Con **Seguir** los marco como favoritos: sus títulos aparecen con ★ en Explorar.
-- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, racha de días seguidos viendo algo, mes récord, actores más vistos y vistos por año.
+- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, capítulos vistos, mes récord, actores más vistos y un gráfico **mes a mes** (horas vistas o títulos terminados; los 12 meses del año elegido o los últimos 12).
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
 - **Modo oscuro:** automático, sigue la configuración del iPhone.
 

@@ -2664,3 +2664,142 @@ img {
 .tarjeta-fondo .error {
   color: #ffc9d4;
 }
+
+/* ------------------------------------------------------- gráfico por mes */
+
+.meses-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.segmentado {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fondo-2);
+}
+
+.segmentado button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tinta-2);
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.segmentado button.on {
+  background: var(--blanco);
+  color: var(--vino);
+  box-shadow: 0 1px 3px var(--sombra);
+}
+
+.meses-total {
+  font-size: 12.5px;
+  color: var(--tinta-2);
+  text-align: right;
+}
+
+.meses-detalle {
+  min-height: 1.5em;
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--tinta-2);
+}
+
+.meses-detalle strong {
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.grafico-meses .columnas {
+  gap: 2px;
+  overflow: visible;
+}
+
+.grafico-meses .columna {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.grafico-meses .columna-barra {
+  width: min(72%, 22px);
+}
+
+.grafico-meses .columna-barra.vacia {
+  min-height: 2px;
+  background: var(--borde-2);
+}
+
+.grafico-meses .columna.on .columna-barra.vacia {
+  background: var(--tinta-3);
+}
+
+.grafico-meses .columna-valor {
+  font-size: 15px;
+}
+
+.grafico-meses .columna-label {
+  position: relative;
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+}
+
+.grafico-meses .columna.on .columna-label {
+  color: var(--vino);
+  font-weight: 700;
+}
+
+.columna-anio {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  color: var(--tinta-3);
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Lugar arriba para el número de la barra más alta. */
+.grafico-meses {
+  height: 228px;
+}
+
+.grafico-meses .grafico-eje {
+  padding-top: 18px;
+}
+
+.grafico-meses .grafico-grilla {
+  top: 18px;
+}
+
+.grafico-meses .columnas {
+  box-sizing: border-box;
+  padding-top: 18px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .segmentado button.on {
+    background: var(--fondo-3);
+    color: var(--acento);
+  }
+}
