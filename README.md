@@ -2,11 +2,11 @@
 
 Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable en el iPhone, con la interfaz en español y estética de papel rosado y flores de cerezo.
 
-- **Explorar:** arriba, **Para vos** (recomendaciones a partir de lo que califiqué con 8 o más) y **De tus actores** (lo que se viene y lo que salió hace poco de los actores que sigo). Después, últimos estrenos, lo que está en emisión y lo que viene. Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
-- **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto (cada actor lleva a su página), dónde verlo, **"Si te gustó esto…"** con dramas coreanos parecidos y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
-- **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo" y aviso de capítulos que ya salieron y no vi.
-- **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB.
-- **Mi lista:** pestañas por estado, con orden (más recientes, A–Z, mi nota, puntaje de TMDB, más nuevos, los que agregué primero) y filtros por tipo y género. La lupa busca por título en toda la lista, y la pestaña **Mis actores** muestra a quienes sigo. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
+- **Explorar:** arriba, **Vuelven** (series que ya vi con temporada nueva anunciada o por salir), **Para vos** (recomendaciones a partir de lo que califiqué con 8 o más) y **De tus actores** (lo que se viene y lo que salió hace poco de los actores que sigo). Después, últimos estrenos, lo que está en emisión y lo que viene. Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
+- **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto (cada actor lleva a su página y dice en qué otros títulos míos aparece: "También en…"), dónde verlo, **"Si te gustó esto…"** con dramas coreanos parecidos y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**; en lo visto se puede corregir el día en que lo terminé (los capítulos marcados ese mismo día se mueven con la fecha).
+- **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo", la sinopsis del próximo capítulo tapada para no comerme spoilers (en español si TMDB la tiene) y aviso de capítulos que ya salieron y no vi.
+- **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB. **Compartir como imagen** arma una tarjeta formato historia (póster, nota y reseña) para mandar o subir.
+- **Mi lista:** pestañas por estado, con orden (más recientes, A–Z, mi nota, puntaje de TMDB, más nuevos, los que agregué primero) y filtros por tipo y género. La lupa busca por título en toda la lista, y la pestaña **Mis actores** muestra a quienes sigo. Las series que estoy viendo muestran cuántos capítulos tengo pendientes, las vistas que vuelven dicen "Vuelve: T2 · fecha", y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver.
 - **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi. Con **Seguir** los marco como favoritos: sus títulos aparecen con ★ en Explorar.
 - **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, racha de días seguidos viendo algo, mes récord, actores más vistos y vistos por año.
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
@@ -24,6 +24,7 @@ Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series 
 | Acceso | Una sola contraseña (`ILGI_PASSWORD`). Al entrarla queda una cookie por un año. Sin ella, la app y la API responden 401. |
 | Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). Un service worker (`public/sw.js`) guarda páginas, archivos y pósters para usarla sin conexión. |
 | Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. Se sirven desde la propia app con `next/font`. |
+| Imágenes | Los pósters se piden a TMDB en el tamaño que se muestran (w342 en grillas, w92/w185 en miniaturas). |
 | Velocidad | Las funciones corren en São Paulo (`gru1`, en `vercel.json`), la misma región que la base de Neon. Explorar llega con la primera tanda de pósters ya armada y cada pestaña muestra un esqueleto al instante mientras carga. |
 
 Como mis datos viven en Neon, no se pierden si borro el caché del iPhone ni si cambio de teléfono.
@@ -44,6 +45,8 @@ src/
       biblioteca/[media]/[id]  PUT estado/nota/reseña · DELETE sacar de la lista
       episodios/[id]      Marcar / desmarcar capítulos
       estados/            Mis estados (para refrescar Explorar)
+      actores/[id]        Seguir / dejar de seguir
+      tarjeta/[media]/[id]  Imagen para compartir (next/og)
       entrar/             Login con la contraseña
   components/             Pantallas cliente (Explorar, capítulos, nota, etc.) e íconos
   lib/
@@ -52,6 +55,8 @@ src/
     semana.ts             Capítulos que salen esta semana
     paravos.ts            Recomendaciones "Para vos"
     actores.ts            Actores que sigo y sus novedades
+    vuelven.ts            Series vistas con temporada nueva
+    imagenes.ts           Tamaños de imagen de TMDB
     db.ts                 Conexión y creación de tablas
     filtros.ts            Filtros de Explorar ↔ URL
     auth.ts, middleware   Candado con contraseña (ILGI_PASSWORD)

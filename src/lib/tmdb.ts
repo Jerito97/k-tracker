@@ -189,7 +189,7 @@ function aResumen(r: ResultadoRaw, media: Media): ConOrden {
     titulo: (media === "tv" ? r.name : r.title) || r.original_name || r.original_title || "",
     tituloOriginal: (media === "tv" ? r.original_name : r.original_title) || "",
     fecha: (media === "tv" ? r.first_air_date : r.release_date) || "",
-    poster: img.poster(r.poster_path),
+    poster: img.poster(r.poster_path, "w342"),
     puntaje: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
     popularidad: r.popularity,
   };
@@ -399,6 +399,7 @@ interface EpisodioRaw {
   air_date: string | null;
   name?: string;
   runtime?: number | null;
+  overview?: string;
 }
 
 interface ProveedorRaw {
@@ -471,6 +472,10 @@ export async function getDetalle(media: Media, id: number): Promise<Detalle> {
     temporadas: (d.seasons ?? [])
       .filter((s) => s.season_number > 0 && s.episode_count > 0)
       .map((s) => ({ numero: s.season_number, nombre: s.name, episodios: s.episode_count, fecha: s.air_date })),
+    // Temporadas que TMDB ya lista pero todavía sin capítulos cargados (anunciadas).
+    temporadasAnunciadas: (d.seasons ?? [])
+      .filter((s) => s.season_number > 0 && s.episode_count === 0)
+      .map((s) => ({ numero: s.season_number, nombre: s.name, episodios: 0, fecha: s.air_date })),
     totalEpisodios: tv ? d.number_of_episodes ?? null : null,
     ultimoEpisodio: aEpisodioRef(d.last_episode_to_air),
     proximoEpisodio: aEpisodioRef(d.next_episode_to_air),
@@ -488,18 +493,25 @@ export async function getDetalle(media: Media, id: number): Promise<Detalle> {
 }
 
 export async function getTemporada(tvId: number, numero: number): Promise<Episodio[]> {
-  const data = await tmdb<{ episodes: EpisodioRaw[] }>(
-    `/tv/${tvId}/season/${numero}`,
-    { language: "en-US" },
-    HORA * 3
-  );
-  return data.episodes.map((e) => ({
-    temporada: e.season_number,
-    episodio: e.episode_number,
-    nombre: e.name || `Capítulo ${e.episode_number}`,
-    fecha: e.air_date,
-    duracion: e.runtime ?? null,
-  }));
+  const ruta = `/tv/${tvId}/season/${numero}`;
+  // Nombres en inglés (como el resto de la app) y sinopsis en español si existe.
+  const [data, es] = await Promise.all([
+    tmdb<{ episodes: EpisodioRaw[] }>(ruta, { language: "en-US" }, HORA * 3),
+    tmdb<{ episodes: EpisodioRaw[] }>(ruta, { language: "es-MX" }, HORA * 3).catch(() => null),
+  ]);
+  const resumenEs = new Map((es?.episodes ?? []).map((e) => [e.episode_number, e.overview?.trim() ?? ""]));
+  return data.episodes.map((e) => {
+    const enEspanol = resumenEs.get(e.episode_number) || "";
+    return {
+      temporada: e.season_number,
+      episodio: e.episode_number,
+      nombre: e.name || `Capítulo ${e.episode_number}`,
+      fecha: e.air_date,
+      duracion: e.runtime ?? null,
+      resumen: enEspanol || e.overview?.trim() || "",
+      resumenEnIngles: !enEspanol && !!e.overview?.trim(),
+    };
+  });
 }
 
 /** Todas las temporadas regulares de una serie (sin especiales). */

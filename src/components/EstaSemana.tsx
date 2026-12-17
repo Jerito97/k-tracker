@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { tamano } from "@/lib/imagenes";
 import type { DiaSemana } from "@/lib/semana";
 import { fechaCorta, nombreDia } from "@/lib/fechas";
 import { IconoCheck } from "./Iconos";
@@ -29,7 +30,7 @@ export function EstaSemana({ dias }: { dias: DiaSemana[] }) {
                   <li key={`${e.tvId}-${e.temporada}-${e.episodio}`}>
                     <Link href={`/serie/${e.tvId}`} className={`semana-estreno${e.visto ? " visto" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {e.poster ? <img src={e.poster} alt="" loading="lazy" /> : <span className="semana-sin-poster" />}
+                      {e.poster ? <img src={tamano(e.poster, "w92") ?? ""} alt="" loading="lazy" /> : <span className="semana-sin-poster" />}
                       <span className="semana-texto">
                         <span className="semana-titulo">{e.titulo}</span>
                         <span className="semana-cap">

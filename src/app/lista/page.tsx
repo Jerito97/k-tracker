@@ -4,6 +4,7 @@ import { EstaSemana } from "@/components/EstaSemana";
 import { FiltrosLista } from "@/components/FiltrosLista";
 import { BuscarLista } from "@/components/BuscarLista";
 import { getSeguidos } from "@/lib/actores";
+import { getVuelven, textoVuelta } from "@/lib/vuelven";
 import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
 import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
@@ -42,11 +43,13 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   const buscando = q.length > 0;
   const filtros = leerFiltrosLista(searchParams);
   const hayFiltros = Boolean(filtros.tipo || filtros.genero);
-  const [{ titulos, generos }, conteo, semana, seguidos] = await Promise.all([
+  const conVueltas = (estado === "vista" && !verActores) || buscando;
+  const [{ titulos, generos }, conteo, semana, seguidos, vuelven] = await Promise.all([
     verActores ? Promise.resolve({ titulos: [], generos: [] }) : listar(estado, filtros, q),
     contarPorEstado(),
     estado === "viendo" && !verActores && !buscando ? getSemana().catch(() => []) : Promise.resolve(null),
     getSeguidos().catch(() => []),
+    conVueltas ? getVuelven().catch(() => new Map()) : Promise.resolve(new Map()),
   ]);
 
   const series = titulos.filter((t) => t.media === "tv" && t.estado === "viendo").map((t) => t.id);
@@ -142,7 +145,13 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                     miNota={t.nota}
                     estado={buscando ? t.estado : null}
                     linea={anio(t.fecha)}
-                    insignia={t.media === "tv" && n > 0 ? `${n} sin ver` : null}
+                    insignia={
+                      t.media === "tv" && n > 0
+                        ? `${n} sin ver`
+                        : t.media === "tv" && vuelven.has(t.id)
+                          ? textoVuelta(vuelven.get(t.id)!)
+                          : null
+                    }
                     prioridad={i < 4}
                   />
                 );

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { guardarEntrada, quitarEntrada, type Cambios } from "@/lib/biblioteca";
+import { cambiarFechaTerminado, guardarEntrada, quitarEntrada, type Cambios } from "@/lib/biblioteca";
+import { hoy } from "@/lib/fechas";
 import { esEstado, esMedia } from "@/lib/types";
 import { errorJson, idValido } from "../../../_util";
 
@@ -16,6 +17,26 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if (!ref) return NextResponse.json({ error: "Título inválido." }, { status: 400 });
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+
+  // Cambiar el día en que lo terminé (va solo, sin otros cambios).
+  if ("terminadoEn" in body) {
+    const f = body.terminadoEn;
+    const valida =
+      typeof f === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(f) &&
+      fechaReal(f) && // descarta "31 de febrero" o "mes 13"
+      f >= "1990-01-01" &&
+      f <= hoy();
+    if (!valida) {
+      return NextResponse.json({ error: "Fecha inválida." }, { status: 400 });
+    }
+    try {
+      const entrada = await cambiarFechaTerminado(ref.media, ref.id, f);
+      return NextResponse.json({ entrada });
+    } catch (err) {
+      return errorJson(err, 400);
+    }
+  }
   const cambios: Cambios = {};
 
   if ("estado" in body) {
@@ -54,4 +75,9 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
   } catch (err) {
     return errorJson(err);
   }
+}
+
+function fechaReal(f: string): boolean {
+  const d = new Date(`${f}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
 }

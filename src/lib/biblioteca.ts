@@ -5,6 +5,8 @@ import { hoy } from "./fechas";
 import type { Estado, Media } from "./types";
 import type { FiltrosLista } from "./lista";
 
+const TZ = "America/Argentina/Buenos_Aires";
+
 /** Mis datos: lo que agregué a la lista, mis notas, reseñas y capítulos vistos. */
 
 export interface Entrada {
@@ -136,6 +138,59 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
   return aEntrada(f);
 }
 
+/**
+ * Cambia el día en que terminé un título (por si lo marqué como Vista tarde).
+ * En series, los capítulos que marqué ese mismo día (la carga de golpe) pasan
+ * a la fecha nueva; los que fui marcando otros días quedan como estaban.
+ */
+export async function cambiarFechaTerminado(media: Media, id: number, fecha: string): Promise<Entrada> {
+  const sql = await db();
+  const nueva = sql`((${fecha}::date + time '12:00') at time zone ${TZ})`;
+  const fila = await sql.begin(async (tx) => {
+    const [antes] = await tx<{ dia: string | null }[]>`
+      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM-DD') as dia from titulos
+      where media = ${media} and tmdb_id = ${id} and estado = 'vista' for update`;
+    if (!antes) throw new Error("Solo se puede cambiar la fecha de algo marcado como Vista.");
+    if (media === "tv" && antes.dia) {
+      await tx`
+        update episodios_vistos set visto_en = ${nueva}
+        where tv_id = ${id} and to_char(visto_en at time zone ${TZ}, 'YYYY-MM-DD') = ${antes.dia}`;
+    }
+    const [f] = await tx<Fila[]>`
+      update titulos set terminado_en = ${nueva}, actualizado_en = now()
+      where media = ${media} and tmdb_id = ${id} returning *`;
+    return f;
+  });
+  return aEntrada(fila);
+}
+
+/**
+ * Para el reparto de una ficha: en qué otros títulos míos (vistos o viendo)
+ * aparece cada actor. Devuelve actor → títulos, del más reciente al más viejo.
+ */
+export async function dondeLosVi(
+  actores: number[],
+  excluir: { media: Media; id: number }
+): Promise<Map<number, { media: Media; id: number; titulo: string }[]>> {
+  const out = new Map<number, { media: Media; id: number; titulo: string }[]>();
+  if (actores.length === 0) return out;
+  const sql = await db();
+  const filas = await sql<{ actor: number; media: Media; tmdb_id: number; titulo: string }[]>`
+    select (e->>'id')::int as actor, t.media, t.tmdb_id, t.titulo
+    from titulos t, jsonb_array_elements(t.reparto) e
+    where t.reparto is not null
+      and t.estado in ('vista', 'viendo')
+      and (e->>'id')::int = any(${sql.array(actores)}::int[])
+      and not (t.media = ${excluir.media} and t.tmdb_id = ${excluir.id})
+    order by coalesce(t.terminado_en, t.actualizado_en) desc`;
+  for (const f of filas) {
+    const lista = out.get(f.actor) ?? [];
+    lista.push({ media: f.media, id: f.tmdb_id, titulo: f.titulo });
+    out.set(f.actor, lista);
+  }
+  return out;
+}
+
 type RepartoCorto = { id: number; nombre: string; foto: string | null }[];
 
 function repartoCorto(reparto: { id: number; nombre: string; foto: string | null }[]): RepartoCorto {
@@ -143,7 +198,7 @@ function repartoCorto(reparto: { id: number; nombre: string; foto: string | null
 }
 
 /** Completa el reparto de títulos guardados antes de que existiera la columna (de a pocos). */
-async function completarReparto() {
+export async function completarReparto() {
   const sql = await db();
   const faltan = await sql<{ media: Media; tmdb_id: number }[]>`
     select media, tmdb_id from titulos
@@ -286,7 +341,6 @@ export interface Stats {
   actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
 }
 
-const TZ = "America/Argentina/Buenos_Aires";
 
 /**
  * Estadísticas de todo el tiempo o de un año.

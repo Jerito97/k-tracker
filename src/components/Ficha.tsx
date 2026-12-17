@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import { getDetalle, getTodosLosEpisodios, TmdbError } from "@/lib/tmdb";
-import { getEntrada, getEpisodiosVistos, getEstados } from "@/lib/biblioteca";
-import { anio, decimal, fechaCorta, hoy } from "@/lib/fechas";
+import { completarReparto, dondeLosVi, getEntrada, getEpisodiosVistos, getEstados } from "@/lib/biblioteca";
+import { anio, decimal, diaArgentina, fechaCorta, hoy } from "@/lib/fechas";
 import { IconoEstrella } from "./Iconos";
 import { PosterCard, tieneHangul } from "./PosterCard";
 import Link from "next/link";
 import type { Detalle, Episodio, Media, Proveedor } from "@/lib/types";
 import { EstadoBotones } from "./EstadoBotones";
+import { FechaVista } from "./FechaVista";
 import { MiNota } from "./MiNota";
 import { Capitulos } from "./Capitulos";
 import { Compartir, Volver } from "./Volver";
@@ -25,12 +26,18 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
 
   const d = await cargarDetalle(media, id);
   const tv = media === "tv";
-  const [entrada, episodios, vistos, estados] = await Promise.all([
+  const [entrada, episodios, vistos, estados, losVi] = await Promise.all([
     getEntrada(media, id),
     tv ? getTodosLosEpisodios(d) : Promise.resolve([] as Episodio[]),
     tv ? getEpisodiosVistos(id) : Promise.resolve([] as string[]),
     getEstados(),
+    dondeLosVi(
+      d.reparto.map((p) => p.id),
+      { media, id }
+    ).catch(() => new Map<number, { titulo: string }[]>()),
   ]);
+  // Si hay títulos viejos sin reparto guardado, se completan de a poco (sin esperar).
+  void completarReparto().catch(() => {});
 
   const h = hoy();
   const vistosSet = new Set(vistos);
@@ -130,6 +137,16 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
           emitidosSinVer={tv ? emitidosSinVer : []}
         />
 
+        {entrada?.estado === "vista" && entrada.terminadoEn && (
+          <FechaVista
+            key={entrada.terminadoEn}
+            media={media}
+            id={id}
+            dia={diaArgentina(entrada.terminadoEn)}
+            hoy={h}
+          />
+        )}
+
         {tv && <Capitulos tvId={id} episodios={episodios} vistos={vistos} hoy={h} />}
 
         <MiNota
@@ -139,6 +156,7 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
           nota={entrada?.nota ?? null}
           resena={entrada?.resena ?? null}
           enLista={!!entrada}
+          titulo={d.titulo}
         />
 
         <section className="ficha-seccion">
@@ -178,6 +196,12 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
                     )}
                     <span className="reparto-nombre">{p.nombre}</span>
                     {p.personaje && <span className="reparto-personaje">{p.personaje}</span>}
+                    {losVi.get(p.id)?.length ? (
+                      <span className="reparto-visto">
+                        También en {losVi.get(p.id)![0].titulo}
+                        {losVi.get(p.id)!.length > 1 ? ` y ${losVi.get(p.id)!.length - 1} más` : ""}
+                      </span>
+                    ) : null}
                   </Link>
                 </li>
               ))}

@@ -30,3 +30,7 @@ export function marcar(tvId: number, episodios: { temporada: number; episodio: n
 export function seguirActor(id: number, seguir: boolean) {
   return pedir(`/api/actores/${id}`, { method: seguir ? "PUT" : "DELETE" });
 }
+
+export function cambiarTerminado(media: Media, id: number, fecha: string) {
+  return pedir(`/api/biblioteca/${media}/${id}`, { method: "PUT", body: JSON.stringify({ terminadoEn: fecha }) });
+}

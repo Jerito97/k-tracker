@@ -93,6 +93,8 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/entrar") || url.pathname.startsWith("/api/entrar")) return;
+  // Las tarjetas para compartir se arman en el momento: no vale la pena guardarlas.
+  if (url.pathname.startsWith("/api/tarjeta/")) return;
 
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(primeroCache(request, ESTATICOS));
