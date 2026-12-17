@@ -2364,3 +2364,9 @@ img {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------ filtros de Mi lista */
+
+.filtros-lista {
+  padding-bottom: 14px;
+}

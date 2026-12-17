@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PosterCard } from "@/components/PosterCard";
 import { EstaSemana } from "@/components/EstaSemana";
+import { FiltrosLista } from "@/components/FiltrosLista";
+import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
 import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
@@ -25,10 +27,12 @@ async function pendientes(ids: number[]): Promise<Map<number, number>> {
   return new Map(ids.map((id, i) => [id, Math.max(0, emitidos[i] - (vistos.get(id) ?? 0))]));
 }
 
-export default async function MiLista({ searchParams }: { searchParams: { estado?: string } }) {
+export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
-  const [titulos, conteo, semana] = await Promise.all([
-    listar(estado),
+  const filtros = leerFiltrosLista(searchParams);
+  const hayFiltros = Boolean(filtros.tipo || filtros.genero);
+  const [{ titulos, generos }, conteo, semana] = await Promise.all([
+    listar(estado, filtros),
     contarPorEstado(),
     estado === "viendo" ? getSemana().catch(() => []) : Promise.resolve(null),
   ]);
@@ -48,7 +52,7 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
         {ESTADOS.map((e) => (
           <Link
             key={e}
-            href={e === "viendo" ? "/lista" : `/lista?estado=${e}`}
+            href={hrefPestana(e, filtros.orden, filtros.tipo)}
             className={`pestana${e === estado ? " on" : ""}`}
             aria-current={e === estado ? "page" : undefined}
             replace
@@ -60,8 +64,10 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
 
       {semana && <EstaSemana dias={semana} />}
 
+      {(conteo[estado] > 1 || hayFiltros) && <FiltrosLista estado={estado} filtros={filtros} generos={generos} />}
+
       {titulos.length === 0 ? (
-        <p className="vacio">{VACIO[estado]}</p>
+        <p className="vacio">{hayFiltros ? "Nada con estos filtros." : VACIO[estado]}</p>
       ) : (
         <main className="grilla">
           {titulos.map((t, i) => {
@@ -86,4 +92,14 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
       )}
     </>
   );
+}
+
+/** Al cambiar de pestaña conservo el orden y el tipo (el género puede no existir en la otra). */
+function hrefPestana(e: Estado, orden: string, tipo: string): string {
+  const p = new URLSearchParams();
+  if (e !== "viendo") p.set("estado", e);
+  if (orden) p.set("orden", orden);
+  if (tipo) p.set("tipo", tipo);
+  const qs = p.toString();
+  return qs ? `/lista?${qs}` : "/lista";
 }
