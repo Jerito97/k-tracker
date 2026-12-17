@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RamaCerezo } from "@/components/Iconos";
 
 export default function Entrar() {
   const [password, setPassword] = useState("");
@@ -30,9 +31,9 @@ export default function Entrar() {
   return (
     <main className="entrar">
       <div className="entrar-marca">
-        <span className="entrar-ko" lang="ko">일기</span>
-        <span className="entrar-es">Ilgi</span>
-        <span className="entrar-sub">Mi diario de dramas</span>
+        <RamaCerezo className="entrar-rama" />
+        <span className="entrar-nombre">Ramyeon</span>
+        <span className="entrar-sub">Mi tracker de k-dramas y películas</span>
       </div>
       <form onSubmit={enviar} className="entrar-form">
         <input

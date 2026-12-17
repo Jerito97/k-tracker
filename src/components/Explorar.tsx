@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PosterCard } from "./PosterCard";
-import { HojaFiltros, type OpcionesFiltros } from "./HojaFiltros";
-import type { TituloResumen } from "@/lib/types";
-import {
-  MODOS,
-  TIPOS,
-  escribirFiltros,
-  filtrosActivos,
-  type EstadoFiltros,
-  type Modo,
-} from "@/lib/filtros";
+import { IconoBowl, IconoBuscar, IconoCaret, IconoCheck, IconoX, RamaCerezo } from "./Iconos";
+import type { Proveedor, TituloResumen } from "@/lib/types";
+import { CAPITULOS, MODOS, PUNTAJES, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
+
+export interface OpcionesFiltros {
+  generos: string[];
+  proveedores: Proveedor[];
+  anioMax: number;
+}
 import { anio, diasHasta, fechaCorta } from "@/lib/fechas";
 
 interface Props {
@@ -36,7 +35,7 @@ function lineaPara(modo: Modo, t: TituloResumen): string {
     if (d < 30) return `En ${d} días · ${fechaCorta(t.fecha, true)}`;
     return `Sale el ${fechaCorta(t.fecha, true)}`;
   }
-  if (modo === "estrenos") return fechaCorta(t.fecha, true);
+  if (modo === "estrenos") return `Estreno: ${fechaCorta(t.fecha)}`;
   return anio(t.fecha);
 }
 
@@ -45,7 +44,7 @@ export function Explorar({ iniciales, opciones }: Props) {
   const [datos, setDatos] = useState<Pagina>({ items: [], page: 0, hayMas: true });
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
 
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState<TituloResumen[] | null>(null);
@@ -183,21 +182,37 @@ export function Explorar({ iniciales, opciones }: Props) {
     window.scrollTo({ top: 0 });
   };
 
-  const activos = filtrosActivos(filtros);
   const lista = resultados ?? datos.items;
+  const soloPelis = filtros.tipo === "movie";
+  const nombreProveedor = opciones.proveedores.find((p) => p.id === filtros.proveedor)?.nombre;
+  const anios = Array.from({ length: opciones.anioMax - 1989 }, (_, i) => opciones.anioMax - i);
 
   return (
     <>
       <header className="explorar-header">
+        <RamaCerezo className="rama" />
         <div className="marca">
-          <span className="marca-ko" lang="ko">일기</span>
-          <span className="marca-es">Ilgi</span>
+          <div className="marca-linea">
+            <h1 className="marca-nombre">Ramyeon</h1>
+            <IconoBowl className="marca-bowl" />
+          </div>
+          <p className="marca-sub">Mi tracker de k-dramas y películas</p>
         </div>
+        <button
+          className="boton-icono buscar-toggle"
+          aria-label={buscadorAbierto ? "Cerrar búsqueda" : "Buscar"}
+          onClick={() => {
+            setBuscadorAbierto((v) => !v);
+            setBusqueda("");
+          }}
+        >
+          {buscadorAbierto ? <IconoX /> : <IconoBuscar />}
+        </button>
+      </header>
+
+      {buscadorAbierto && (
         <label className="buscador">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4.5 4.5" />
-          </svg>
+          <IconoBuscar />
           <input
             type="search"
             placeholder="Buscar un drama o una peli"
@@ -205,9 +220,10 @@ export function Explorar({ iniciales, opciones }: Props) {
             onChange={(e) => setBusqueda(e.target.value)}
             enterKeyHint="search"
             autoCorrect="off"
+            autoFocus
           />
         </label>
-      </header>
+      )}
 
       {!resultados && (
         <div className="filtros-barra">
@@ -225,20 +241,71 @@ export function Explorar({ iniciales, opciones }: Props) {
             ))}
           </div>
           <div className="filtros-fila">
-            {TIPOS.map((t) => (
-              <button
-                key={t.valor}
-                className={`chip${filtros.tipo === t.valor ? " on" : ""}`}
-                onClick={() => cambiar({ tipo: t.valor })}
-              >
-                {t.label}
-              </button>
-            ))}
-            <button className={`chip chip-filtros${activos ? " on" : ""}`} onClick={() => setHojaAbierta(true)}>
-              Filtros{activos ? ` · ${activos}` : ""}
-            </button>
+            <Desplegable
+              label="Tipo"
+              valor={filtros.tipo === "todo" ? "" : filtros.tipo}
+              texto={filtros.tipo === "todo" ? null : TIPOS.find((t) => t.valor === filtros.tipo)?.label}
+              opciones={TIPOS.filter((t) => t.valor !== "todo").map((t) => ({ valor: t.valor, label: t.label }))}
+              todos="Series y películas"
+              onChange={(v) =>
+                cambiar({ tipo: (v || "todo") as EstadoFiltros["tipo"], ...(v === "movie" ? { capitulos: undefined } : {}) })
+              }
+            />
+            <Desplegable
+              label="Género"
+              valor={filtros.genero ?? ""}
+              opciones={opciones.generos.map((g) => ({ valor: g, label: g }))}
+              todos="Todos los géneros"
+              onChange={(v) => cambiar({ genero: v || undefined })}
+            />
+            <Desplegable
+              label="Año"
+              valor={filtros.anio ? String(filtros.anio) : ""}
+              opciones={anios.map((a) => ({ valor: String(a), label: String(a) }))}
+              todos="Cualquier año"
+              onChange={(v) => cambiar({ anio: v ? Number(v) : undefined })}
+            />
+            {opciones.proveedores.length > 0 && (
+              <Desplegable
+                label="Plataforma"
+                valor={filtros.proveedor ? String(filtros.proveedor) : ""}
+                texto={nombreProveedor}
+                opciones={opciones.proveedores.map((p) => ({ valor: String(p.id), label: p.nombre }))}
+                todos="Todas (Argentina)"
+                onChange={(v) => cambiar({ proveedor: v ? Number(v) : undefined })}
+              />
+            )}
+            <Desplegable
+              label="Puntaje"
+              valor={filtros.puntajeMin ? String(filtros.puntajeMin) : ""}
+              texto={filtros.puntajeMin ? `★ ${filtros.puntajeMin}+` : null}
+              opciones={PUNTAJES.map((p) => ({ valor: String(p), label: `${p} o más` }))}
+              todos="Cualquier puntaje"
+              onChange={(v) => cambiar({ puntajeMin: v ? Number(v) : undefined })}
+            />
+            {!soloPelis && (
+              <Desplegable
+                label="Capítulos"
+                valor={filtros.capitulos ?? ""}
+                texto={filtros.capitulos ? `${CAPITULOS.find((c) => c.valor === filtros.capitulos)?.label} caps.` : null}
+                opciones={CAPITULOS.map((c) => ({ valor: c.valor, label: c.label }))}
+                todos="Cualquier cantidad"
+                onChange={(v) => cambiar({ capitulos: (v || undefined) as EstadoFiltros["capitulos"] })}
+              />
+            )}
+            <label className="check-pill">
+              Ocultar vistos
+              <input
+                type="checkbox"
+                checked={!!filtros.ocultarVistas}
+                onChange={(e) => cambiar({ ocultarVistas: e.target.checked })}
+              />
+              <span className="check-caja" aria-hidden="true">
+                <IconoCheck />
+              </span>
+            </label>
           </div>
-          {filtros.modo === "emision" && filtros.tipo === "movie" && (
+          {filtros.modo === "emision" && soloPelis && (
             <p className="nota-chica">Para películas: estrenadas en las últimas semanas.</p>
           )}
         </div>
@@ -247,9 +314,6 @@ export function Explorar({ iniciales, opciones }: Props) {
       {resultados && (
         <div className="seccion-titulo">
           <span>{buscando ? "Buscando…" : `Resultados para “${busqueda.trim()}”`}</span>
-          <button className="link" onClick={() => setBusqueda("")}>
-            Cerrar
-          </button>
         </div>
       )}
 
@@ -294,18 +358,35 @@ export function Explorar({ iniciales, opciones }: Props) {
       {resultados && !buscando && resultados.length === 0 && (
         <p className="vacio">No encontré títulos coreanos con ese nombre.</p>
       )}
-
-      {hojaAbierta && (
-        <HojaFiltros
-          filtros={filtros}
-          opciones={opciones}
-          onCerrar={() => setHojaAbierta(false)}
-          onAplicar={(f) => {
-            setHojaAbierta(false);
-            cambiar(f);
-          }}
-        />
-      )}
     </>
+  );
+}
+
+interface DesplegableProps {
+  label: string;
+  valor: string;
+  /** Texto a mostrar cuando hay un valor elegido (por defecto, el label de la opción). */
+  texto?: string | null;
+  opciones: { valor: string; label: string }[];
+  todos: string;
+  onChange: (v: string) => void;
+}
+
+/** Píldora con un <select> nativo encima: en el iPhone abre la rueda de opciones. */
+function Desplegable({ label, valor, texto, opciones, todos, onChange }: DesplegableProps) {
+  const elegido = valor ? texto ?? opciones.find((o) => o.valor === valor)?.label ?? valor : null;
+  return (
+    <label className={`pill-select${elegido ? " on" : ""}`}>
+      <span>{elegido ?? label}</span>
+      <IconoCaret className="pill-caret" />
+      <select value={valor} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+        <option value="">{todos}</option>
+        {opciones.map((o) => (
+          <option key={o.valor} value={o.valor}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -1,5 +1,4 @@
-import { Explorar } from "@/components/Explorar";
-import type { OpcionesFiltros } from "@/components/HojaFiltros";
+import { Explorar, type OpcionesFiltros } from "@/components/Explorar";
 import { getGeneros, getProveedores } from "@/lib/tmdb";
 import { leerFiltros } from "@/lib/filtros";
 import { hoy } from "@/lib/fechas";

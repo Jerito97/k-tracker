@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Estado, Media } from "@/lib/types";
 import { ESTADO_LABEL } from "@/lib/types";
 import { decimal } from "@/lib/fechas";
+import { IconoEstrella } from "./Iconos";
 
 interface Props {
   media: Media;
@@ -9,11 +10,11 @@ interface Props {
   titulo: string;
   tituloOriginal?: string | null;
   poster: string | null;
-  /** Línea chica debajo del título (fecha, año, etc). */
+  /** Línea chica abajo a la izquierda (ej: "Estreno: 15 ene 2026"). */
   linea?: string;
   puntaje?: number | null;
   estado?: Estado | null;
-  /** Etiqueta destacada arriba (ej: "3 sin ver"). */
+  /** Etiqueta destacada (ej: "3 sin ver"). */
   insignia?: string | null;
   miNota?: number | null;
   prioridad?: boolean;
@@ -23,53 +24,59 @@ export function hrefTitulo(media: Media, id: number) {
   return `/${media === "tv" ? "serie" : "peli"}/${id}`;
 }
 
-function tieneHangul(s: string | null | undefined) {
+export function tieneHangul(s: string | null | undefined) {
   return !!s && /[\uac00-\ud7af]/.test(s);
 }
 
 export function PosterCard(p: Props) {
+  const ko = tieneHangul(p.tituloOriginal) && p.tituloOriginal !== p.titulo ? p.tituloOriginal : null;
+
   return (
     <Link href={hrefTitulo(p.media, p.id)} className="poster-card">
-      <div className="poster-frame">
-        {p.poster ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={p.poster}
-            alt=""
-            className="poster-img"
-            loading={p.prioridad ? "eager" : "lazy"}
-            decoding="async"
-          />
-        ) : (
-          <div className="poster-vacio" lang="ko">
-            {p.tituloOriginal || p.titulo}
-          </div>
-        )}
-        <div className="poster-scrim" />
-
-        {p.puntaje != null && <span className="poster-puntaje">★ {decimal(p.puntaje)}</span>}
-
-        <div className="poster-pie">
-          {p.insignia && <span className="poster-insignia">{p.insignia}</span>}
-          {tieneHangul(p.tituloOriginal) && p.tituloOriginal !== p.titulo && (
-            <div className="poster-ko" lang="ko">
-              {p.tituloOriginal}
-            </div>
-          )}
-          <div className="poster-titulo">{p.titulo}</div>
-          <div className="poster-meta">
-            {p.media === "movie" && <span className="poster-tag">Película</span>}
-            {p.linea && <span>{p.linea}</span>}
-          </div>
+      {p.poster ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={p.poster} alt="" className="poster-img" loading={p.prioridad ? "eager" : "lazy"} decoding="async" />
+      ) : (
+        <div className="poster-vacio" lang="ko">
+          {p.tituloOriginal || p.titulo}
         </div>
+      )}
+      <div className="poster-scrim" />
 
-        {(p.estado || p.miNota != null) && (
-          <div className={`poster-estado estado-${p.estado ?? "nada"}`}>
-            {p.estado && <span className="dot" />}
-            {p.estado && ESTADO_LABEL[p.estado]}
-            {p.miNota != null && <b>{p.miNota}</b>}
+      <div className="poster-arriba">
+        {p.estado ? (
+          <span className={`poster-estado estado-${p.estado}`}>
+            <span className="dot" />
+            {ESTADO_LABEL[p.estado]}
+          </span>
+        ) : (
+          <span />
+        )}
+        {p.media === "movie" && <span className="poster-tag">Película</span>}
+      </div>
+
+      <div className="poster-pie">
+        {p.insignia && <span className="poster-insignia">{p.insignia}</span>}
+        {ko && (
+          <div className="poster-ko" lang="ko">
+            {ko}
           </div>
         )}
+        <div className={`poster-titulo${ko ? "" : " solo"}`}>{p.titulo}</div>
+        <div className="poster-meta">
+          <span className="poster-linea">{p.linea}</span>
+          {p.miNota != null ? (
+            <span className="poster-puntaje mio" title="Mi nota">
+              <IconoEstrella /> {p.miNota}
+            </span>
+          ) : (
+            p.puntaje != null && (
+              <span className="poster-puntaje" title="Puntaje TMDB">
+                <IconoEstrella /> {decimal(p.puntaje)}
+              </span>
+            )
+          )}
+        </div>
       </div>
     </Link>
   );

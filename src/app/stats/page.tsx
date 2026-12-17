@@ -1,147 +1,190 @@
 import Link from "next/link";
 import { getStats } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
+import { IconoClaqueta, IconoEstrella, IconoReloj, SkylineSeul } from "@/components/Iconos";
+import { SelectorPeriodo } from "@/components/SelectorPeriodo";
 import { decimal } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 
 function horas(minutos: number) {
   const h = minutos / 60;
-  return h >= 100 ? Math.round(h).toLocaleString("es-AR") : h.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+  if (h === 0) return "0";
+  return h >= 10 ? Math.round(h).toLocaleString("es-AR") : h.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 }
 
-export default async function Estadisticas() {
-  const s = await getStats();
-  const maxGenero = Math.max(1, ...s.generos.map((g) => g.cantidad));
-  const maxAnio = Math.max(1, ...s.porAnio.map((a) => a.cantidad));
+/** Tope "redondo" para el eje y, con 4 divisiones. */
+function escala(max: number) {
+  const paso = Math.max(1, Math.ceil(max / 4));
+  return { tope: paso * 4, marcas: [4, 3, 2, 1, 0].map((i) => i * paso) };
+}
+
+export default async function Estadisticas({ searchParams }: { searchParams: { periodo?: string } }) {
+  const pedido = Number(searchParams.periodo);
+  const periodo = Number.isInteger(pedido) && pedido > 1900 ? pedido : null;
+  const s = await getStats(periodo ?? undefined);
+  const { tope, marcas } = escala(Math.max(1, ...s.porAnio.map((a) => a.cantidad)));
   const diff = s.promedio.mio != null && s.promedio.tmdb != null ? s.promedio.mio - s.promedio.tmdb : null;
+  const anios = periodo && !s.anios.includes(periodo) ? [periodo, ...s.anios] : s.anios;
 
   return (
     <>
-      <header className="pagina-header">
-        <h1 className="pagina-titulo">
-          Estadísticas <span lang="ko">기록</span>
-        </h1>
+      <header className="pagina-header con-skyline">
+        <SkylineSeul className="skyline" />
+        <p className="pagina-marca">Ramyeon</p>
+        <h1 className="pagina-titulo">Mis estadísticas</h1>
+        <div className="pagina-fila">
+          <p className="pagina-sub">{periodo ? `Mi ${periodo} de k-dramas y películas` : "Mis k-dramas y películas"}</p>
+          <SelectorPeriodo anios={anios} actual={periodo} />
+        </div>
       </header>
 
       <main className="stats">
         <section className="tiles">
-          <div className="tile tile-hero">
-            <span className="tile-label">Títulos vistos</span>
-            <span className="tile-valor">{s.vistas.total}</span>
-            <span className="tile-sub">
-              {s.vistas.series} {s.vistas.series === 1 ? "serie" : "series"} · {s.vistas.pelis}{" "}
-              {s.vistas.pelis === 1 ? "película" : "películas"}
-            </span>
+          <div className="tile">
+            <IconoClaqueta className="tile-icono" />
+            <div>
+              <span className="tile-label">Títulos vistos</span>
+              <span className="tile-valor">{s.vistas.total}</span>
+              <span className="tile-sub">
+                {s.vistas.series} {s.vistas.series === 1 ? "serie" : "series"} · {s.vistas.pelis}{" "}
+                {s.vistas.pelis === 1 ? "peli" : "pelis"}
+              </span>
+            </div>
           </div>
           <div className="tile">
-            <span className="tile-label">Horas vistas</span>
-            <span className="tile-valor">{horas(s.minutos)}</span>
-            <span className="tile-sub">{s.capitulos.toLocaleString("es-AR")} capítulos</span>
-          </div>
-          <div className="tile">
-            <span className="tile-label">En mi lista</span>
-            <span className="tile-valor">{s.enLista.viendo + s.enLista.para_ver}</span>
-            <span className="tile-sub">
-              {s.enLista.viendo} viendo · {s.enLista.para_ver} para ver
-            </span>
+            <IconoReloj className="tile-icono" />
+            <div>
+              <span className="tile-label">Horas vistas</span>
+              <span className="tile-valor">
+                {horas(s.minutos)} <small>h</small>
+              </span>
+              <span className="tile-sub">{s.capitulos.toLocaleString("es-AR")} capítulos</span>
+            </div>
           </div>
         </section>
 
-        <section className="stats-bloque">
-          <h2 className="seccion-h">
-            Mi promedio vs. TMDB <span lang="ko">평점</span>
-          </h2>
-          {s.promedio.cantidad === 0 ? (
-            <p className="nota-chica">Cuando le pongas nota a algo, acá vas a ver cómo te comparás con TMDB.</p>
-          ) : (
-            <>
-              <div className="versus">
-                <div>
-                  <span className="versus-num">{s.promedio.mio != null ? decimal(s.promedio.mio) : "—"}</span>
-                  <span className="versus-label">Mi promedio</span>
-                </div>
-                <span className="versus-vs">vs</span>
-                <div>
-                  <span className="versus-num tenue">{s.promedio.tmdb != null ? decimal(s.promedio.tmdb) : "—"}</span>
-                  <span className="versus-label">TMDB</span>
-                </div>
-              </div>
-              <p className="versus-texto">
-                {diff == null || Math.abs(diff) < 0.3
-                  ? "Coincidís bastante con TMDB"
-                  : diff > 0
-                    ? `Tus notas son ${decimal(diff)} puntos más altas que las de TMDB`
-                    : `Tus notas son ${decimal(Math.abs(diff))} puntos más bajas que las de TMDB`}{" "}
-                <span className="nota-chica">({s.promedio.cantidad} títulos con nota)</span>
-              </p>
-              {s.diferencias.length > 0 && (
-                <ul className="desacuerdos">
-                  {s.diferencias.map((d) => (
-                    <li key={`${d.media}:${d.id}`}>
-                      <Link href={hrefTitulo(d.media, d.id)}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {d.poster && <img src={d.poster} alt="" />}
-                        <span className="desacuerdo-titulo">{d.titulo}</span>
-                        <span className="desacuerdo-notas">
-                          <b>{d.nota}</b> vs {decimal(d.tmdb)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+        <section className="promedios">
+          <div>
+            <span className="tile-label">Mi promedio</span>
+            <span className="promedio-num">
+              <IconoEstrella className="estrella" />
+              {s.promedio.mio != null ? decimal(s.promedio.mio) : "—"}
+              <small>/10</small>
+            </span>
+          </div>
+          <div className="promedios-sep" />
+          <div>
+            <span className="tile-label">Promedio TMDB</span>
+            <span className="promedio-num">
+              <IconoEstrella className="estrella" />
+              {s.promedio.tmdb != null ? decimal(s.promedio.tmdb) : "—"}
+              <small>/10</small>
+            </span>
+          </div>
         </section>
+        {s.promedio.cantidad > 0 ? (
+          <p className="promedios-texto">
+            {diff == null || Math.abs(diff) < 0.3
+              ? "Coincidís bastante con TMDB"
+              : diff > 0
+                ? `Tus notas son ${decimal(diff)} puntos más altas que las de TMDB`
+                : `Tus notas son ${decimal(Math.abs(diff))} puntos más bajas que las de TMDB`}{" "}
+            · {s.promedio.cantidad} {s.promedio.cantidad === 1 ? "título" : "títulos"} con nota
+          </p>
+        ) : (
+          <p className="promedios-texto">Cuando le pongas nota a algo, acá vas a ver cómo te comparás con TMDB.</p>
+        )}
 
         <section className="stats-bloque">
-          <h2 className="seccion-h">
-            Géneros favoritos <span lang="ko">장르</span>
-          </h2>
+          <h2 className="seccion-h">Mis géneros favoritos</h2>
           {s.generos.length === 0 ? (
-            <p className="nota-chica">Todavía no hay títulos vistos o en curso.</p>
+            <p className="nota-chica">Todavía no hay títulos vistos{periodo ? ` en ${periodo}` : " o en curso"}.</p>
           ) : (
-            <ul className="barras" aria-label="Títulos por género">
-              {s.generos.map((g) => (
+            <ul className="generos" aria-label="Géneros por porcentaje de títulos">
+              {s.generos.slice(0, 4).map((g) => (
                 <li
                   key={g.genero}
-                  className="barra-fila"
-                  title={`${g.genero}: ${g.cantidad} títulos${g.nota != null ? ` · mi promedio ${g.nota}` : ""}`}
+                  className="genero-tile"
+                  title={`${g.genero}: ${g.cantidad} ${g.cantidad === 1 ? "título" : "títulos"}${g.nota != null ? ` · mi promedio ${decimal(g.nota)}` : ""}`}
                 >
-                  <span className="barra-label">{g.genero}</span>
-                  <span className="barra-pista">
-                    <span className="barra" style={{ width: `${(g.cantidad / maxGenero) * 100}%` }} />
-                    <span className="barra-valor">{g.cantidad}</span>
-                  </span>
-                  <span className="barra-extra">{g.nota != null ? `★ ${decimal(g.nota)}` : ""}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {g.poster && <img src={g.poster} alt="" loading="lazy" />}
+                  <span className="genero-scrim" />
+                  <span className="genero-nombre">{g.genero}</span>
+                  <span className="genero-pct">{g.porcentaje}%</span>
                 </li>
               ))}
             </ul>
           )}
-          {s.generos.length > 0 && <p className="nota-chica">Cantidad de títulos vistos o en curso · ★ mi promedio</p>}
+          {s.generos.length > 4 && (
+            <p className="nota-chica">
+              También: {s.generos.slice(4).map((g) => `${g.genero} ${g.porcentaje}%`).join(" · ")}
+            </p>
+          )}
         </section>
 
         <section className="stats-bloque">
-          <h2 className="seccion-h">
-            Vistos por año <span lang="ko">연도</span>
-          </h2>
+          <h2 className="seccion-h">Títulos vistos por año</h2>
           {s.porAnio.length === 0 ? (
             <p className="nota-chica">Cuando marques algo como Vista, va a aparecer acá según el año en que lo terminaste.</p>
           ) : (
-            <div className="columnas" role="list" aria-label="Títulos terminados por año">
-              {s.porAnio.map((a) => (
-                <div key={a.anio} className="columna" role="listitem" title={`${a.anio}: ${a.cantidad} títulos`}>
-                  <span className="columna-valor">{a.cantidad}</span>
-                  <span className="columna-pista">
-                    <span className="columna-barra" style={{ height: `${(a.cantidad / maxAnio) * 100}%` }} />
-                  </span>
-                  <span className="columna-label">{a.anio}</span>
+            <div className="grafico">
+              <div className="grafico-eje" aria-hidden="true">
+                {marcas.map((m) => (
+                  <span key={m}>{m}</span>
+                ))}
+              </div>
+              <div className="grafico-area">
+                <div className="grafico-grilla" aria-hidden="true">
+                  {marcas.map((m) => (
+                    <span key={m} />
+                  ))}
                 </div>
-              ))}
+                <div className="columnas" role="list" aria-label="Títulos terminados por año">
+                  {s.porAnio.map((a) => (
+                    <Link
+                      key={a.anio}
+                      href={periodo === a.anio ? "/stats" : `/stats?periodo=${a.anio}`}
+                      replace
+                      className={`columna${periodo === a.anio ? " on" : ""}`}
+                      role="listitem"
+                      aria-label={`${a.anio}: ${a.cantidad} títulos`}
+                      title={`${a.anio}: ${a.cantidad} títulos`}
+                    >
+                      <span className="columna-pista">
+                        <span className="columna-barra" style={{ height: `${(a.cantidad / tope) * 100}%` }}>
+                          <span className="columna-valor">{a.cantidad}</span>
+                        </span>
+                      </span>
+                      <span className="columna-label">{a.anio}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </section>
+
+        {s.diferencias.length > 0 && (
+          <section className="stats-bloque">
+            <h2 className="seccion-h">Donde más difiero de TMDB</h2>
+            <ul className="desacuerdos">
+              {s.diferencias.map((d) => (
+                <li key={`${d.media}:${d.id}`}>
+                  <Link href={hrefTitulo(d.media, d.id)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {d.poster && <img src={d.poster} alt="" />}
+                    <span className="desacuerdo-titulo">{d.titulo}</span>
+                    <span className="desacuerdo-notas">
+                      <b>{d.nota}</b> vs {decimal(d.tmdb)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </main>
     </>
   );

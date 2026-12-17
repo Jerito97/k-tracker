@@ -1,13 +1,13 @@
-# Ilgi · 일기
+# Ramyeon · 라면
 
-Mi diario personal de k-dramas y películas coreanas. Es una app web instalable en el iPhone, con la interfaz en español.
+Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable en el iPhone, con la interfaz en español y estética de papel rosado y flores de cerezo.
 
-- **Explorar:** últimos estrenos, lo que está en emisión y lo que viene. Se puede filtrar por tipo, género, año, puntaje de TMDB, cantidad de capítulos y plataforma en Argentina, y ocultar lo que ya vi. También hay búsqueda por nombre.
-- **Ficha:** póster grande, título en inglés y original en hangul, sinopsis en español (o en inglés si no hay traducción), puntaje de TMDB, reparto, dónde verlo y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
-- **Capítulos:** checklist por temporada, botón "marcar siguiente" y aviso de capítulos que ya salieron y no vi.
+- **Explorar:** últimos estrenos, lo que está en emisión y lo que viene. Los filtros son menús desplegables (tipo, género, año, plataforma en Argentina, puntaje de TMDB y cantidad de capítulos) más "Ocultar vistos". También hay búsqueda por nombre.
+- **Ficha:** póster grande, título en inglés y original en hangul, puntaje de TMDB, mi nota y plataforma, sinopsis en español (o en inglés si no hay traducción), reparto, dónde verlo y fechas. Tiene botones para **Para ver / Viendo / Vista / Abandonada**.
+- **Capítulos:** fila de capítulos por temporada (1화, 2화…) que se marcan con un toque, botón "Marcar siguiente capítulo" y aviso de capítulos que ya salieron y no vi.
 - **Mi nota y reseña:** del 1 al 10, al lado del puntaje de TMDB.
 - **Mi lista:** pestañas por estado. Las series que estoy viendo muestran cuántos capítulos tengo pendientes.
-- **Estadísticas:** títulos vistos, horas vistas, géneros favoritos, mi promedio contra el de TMDB y vistos por año.
+- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB y vistos por año.
 
 Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series y pelis con país de origen Corea del Sur.
 
@@ -20,7 +20,7 @@ Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series 
 | Mis datos | Postgres en **Neon** (plan gratis, se conecta desde Vercel). Las tablas se crean solas la primera vez. |
 | Acceso | Una sola contraseña (`ILGI_PASSWORD`). Al entrarla queda una cookie por un año. Sin ella, la app y la API responden 401. |
 | Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). |
-| Tipografía | Noto Serif KR para títulos y hangul, IBM Plex Sans KR para el texto. |
+| Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. |
 
 Como mis datos viven en Neon, no se pierden si borro el caché del iPhone ni si cambio de teléfono.
 
@@ -40,13 +40,13 @@ src/
       episodios/[id]      Marcar / desmarcar capítulos
       estados/            Mis estados (para refrescar Explorar)
       entrar/             Login con la contraseña
-  components/             Pantallas cliente (Explorar, filtros, capítulos, nota, etc.)
+  components/             Pantallas cliente (Explorar, capítulos, nota, etc.) e íconos
   lib/
     tmdb.ts               Cliente de TMDB (descubrir, buscar, ficha, temporadas)
     biblioteca.ts         Mis datos en Postgres + estadísticas
     db.ts                 Conexión y creación de tablas
     filtros.ts            Filtros de Explorar ↔ URL
-    auth.ts, middleware   Candado con contraseña
+    auth.ts, middleware   Candado con contraseña (ILGI_PASSWORD)
 ```
 
 ### Tablas

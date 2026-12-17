@@ -43,3 +43,14 @@ export function diasHasta(fecha: string): number {
   const b = new Date(`${fecha}T12:00:00Z`).getTime();
   return Math.round((b - a) / 86_400_000);
 }
+
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** Fecha pasada en lenguaje natural: "hoy", "ayer", "el viernes", "el 12 dic". */
+export function cuandoFue(fecha: string): string {
+  const d = -diasHasta(fecha);
+  if (d <= 0) return "hoy";
+  if (d === 1) return "ayer";
+  if (d < 7) return `el ${DIAS[new Date(`${fecha}T12:00:00Z`).getUTCDay()]}`;
+  return `el ${fechaCorta(fecha, true)}`;
+}

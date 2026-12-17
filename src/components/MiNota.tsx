@@ -54,9 +54,7 @@ export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, en
 
   return (
     <section className="ficha-seccion">
-      <h2 className="seccion-h">
-        Mi nota <span lang="ko">평점</span>
-      </h2>
+      <h2 className="seccion-h">Mi nota y reseña</h2>
       <div className="nota-selector" role="radiogroup" aria-label="Mi nota del 1 al 10">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
           <button

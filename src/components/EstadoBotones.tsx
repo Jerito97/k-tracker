@@ -4,9 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ESTADO_LABEL, type Estado, type Media } from "@/lib/types";
 import { guardar, marcar, quitar } from "./acciones";
+import { IconoCheck, IconoMarcador, IconoPlay, IconoX } from "./Iconos";
 
 const ORDEN: Estado[] = ["para_ver", "viendo", "vista", "abandonada"];
-const KO: Record<Estado, string> = { para_ver: "볼 것", viendo: "보는 중", vista: "완료", abandonada: "중단" };
+const ICONO: Record<Estado, (p: { className?: string }) => JSX.Element> = {
+  para_ver: IconoMarcador,
+  viendo: IconoPlay,
+  vista: IconoCheck,
+  abandonada: IconoX,
+};
 
 interface Props {
   media: Media;
@@ -66,19 +72,22 @@ export function EstadoBotones({ media, id, estado: inicial, emitidosSinVer = [] 
   return (
     <div className="estado-bloque">
       <div className="estado-botones" role="radiogroup" aria-label="Estado en mi lista">
-        {ORDEN.map((e) => (
-          <button
-            key={e}
-            role="radio"
-            aria-checked={estado === e}
-            className={`estado-boton estado-${e}${estado === e ? " on" : ""}`}
-            onClick={() => elegir(e)}
-            disabled={ocupado}
-          >
-            <span className="estado-boton-ko" lang="ko">{KO[e]}</span>
-            {ESTADO_LABEL[e]}
-          </button>
-        ))}
+        {ORDEN.map((e) => {
+          const Icono = ICONO[e];
+          return (
+            <button
+              key={e}
+              role="radio"
+              aria-checked={estado === e}
+              className={`estado-boton estado-${e}${estado === e ? " on" : ""}`}
+              onClick={() => elegir(e)}
+              disabled={ocupado}
+            >
+              <Icono className="estado-icono" />
+              {ESTADO_LABEL[e]}
+            </button>
+          );
+        })}
       </div>
       {estado && (
         <button className="link link-tenue" onClick={sacar} disabled={ocupado}>

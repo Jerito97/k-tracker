@@ -7,7 +7,6 @@ import { ESTADOS, ESTADO_LABEL, esEstado, type Estado } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const KO: Record<Estado, string> = { viendo: "보는 중", para_ver: "볼 것", vista: "완료", abandonada: "중단" };
 const VACIO: Record<Estado, string> = {
   viendo: "No estás viendo nada. Elegí algo en Explorar.",
   para_ver: "Tu lista de pendientes está vacía.",
@@ -34,9 +33,9 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
   return (
     <>
       <header className="pagina-header">
-        <h1 className="pagina-titulo">
-          Mi lista <span lang="ko">목록</span>
-        </h1>
+        <p className="pagina-marca">Ramyeon</p>
+        <h1 className="pagina-titulo">Mi lista</h1>
+        <p className="pagina-sub">Lo que veo, lo que quiero ver y lo que ya vi</p>
       </header>
 
       <nav className="pestanas" aria-label="Estados">
@@ -48,7 +47,6 @@ export default async function MiLista({ searchParams }: { searchParams: { estado
             aria-current={e === estado ? "page" : undefined}
             replace
           >
-            <span className="pestana-ko" lang="ko">{KO[e]}</span>
             {ESTADO_LABEL[e]} <span className="pestana-n">{conteo[e]}</span>
           </Link>
         ))}

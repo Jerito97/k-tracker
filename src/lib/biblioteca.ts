@@ -211,46 +211,72 @@ export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], 
 
 export interface Stats {
   vistas: { total: number; series: number; pelis: number };
-  enLista: Record<Estado, number>;
   capitulos: number;
   minutos: number;
-  generos: { genero: string; cantidad: number; nota: number | null }[];
+  /** Géneros con su porcentaje sobre el total, y el póster de mi título mejor puntuado de ese género. */
+  generos: { genero: string; cantidad: number; porcentaje: number; nota: number | null; poster: string | null }[];
   promedio: { mio: number | null; tmdb: number | null; cantidad: number };
   diferencias: { media: Media; id: number; titulo: string; poster: string | null; nota: number; tmdb: number }[];
   porAnio: { anio: number; cantidad: number }[];
+  /** Años con actividad, para el selector de período. */
+  anios: number[];
 }
 
-export async function getStats(): Promise<Stats> {
+const TZ = "America/Argentina/Buenos_Aires";
+
+/**
+ * Estadísticas de todo el tiempo o de un año.
+ * Con año: cuenta lo que terminé ese año y los capítulos que vi ese año.
+ * Sin año: lo terminado, y para géneros también lo que estoy viendo.
+ */
+export async function getStats(anio?: number): Promise<Stats> {
   const sql = await db();
-  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, enLista] = await Promise.all([
+  type Fragmento = any; // fragmento SQL de postgres.js (los tipos genéricos no lo aceptan bien)
+  const enAnio = (col: Fragmento) =>
+    anio ? sql`and extract(year from ${col} at time zone ${TZ}) = ${anio}` : sql``;
+  const terminado = () => sql`terminado_en`;
+  const fechaNota = () => sql`coalesce(terminado_en, actualizado_en)`;
+  const generoEstados = anio ? sql`estado = 'vista'` : sql`estado in ('vista', 'viendo')`;
+
+  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, porAnio, anios] = await Promise.all([
     sql<{ media: Media; n: number }[]>`
-      select media, count(*)::int as n from titulos where estado = 'vista' group by media`,
+      select media, count(*)::int as n from titulos
+      where estado = 'vista' ${enAnio(terminado())} group by media`,
     sql<{ m: number }[]>`
-      select coalesce(sum(duracion), 0)::int as m from titulos where media = 'movie' and estado = 'vista'`,
+      select coalesce(sum(duracion), 0)::int as m from titulos
+      where media = 'movie' and estado = 'vista' ${enAnio(terminado())}`,
     sql<{ n: number; m: number }[]>`
       select count(*)::int as n, coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as m
       from episodios_vistos e
-      left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id`,
-    sql<{ genero: string; cantidad: number; nota: number | null }[]>`
-      select g as genero, count(*)::int as cantidad, round(avg(nota)::numeric, 1)::float as nota
+      left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+      where true ${enAnio(sql`e.visto_en`)}`,
+    sql<{ genero: string; cantidad: number; total: number; nota: number | null; poster: string | null }[]>`
+      select g as genero,
+             count(*)::int as cantidad,
+             (sum(count(*)) over ())::int as total,
+             round(avg(nota)::numeric, 1)::float as nota,
+             (array_agg(poster order by nota desc nulls last, actualizado_en desc) filter (where poster is not null))[1] as poster
       from titulos, unnest(generos) as g
-      where estado in ('vista', 'viendo')
+      where ${generoEstados} ${enAnio(fechaNota())}
       group by g order by cantidad desc, nota desc nulls last limit 8`,
     sql<{ mio: number | null; tmdb: number | null; n: number }[]>`
       select round(avg(nota)::numeric, 1)::float as mio,
              round(avg(puntaje_tmdb)::numeric, 1)::float as tmdb,
              count(*)::int as n
-      from titulos where nota is not null and puntaje_tmdb is not null`,
+      from titulos where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}`,
     sql<{ media: Media; tmdb_id: number; titulo: string; poster: string | null; nota: number; puntaje_tmdb: number }[]>`
       select media, tmdb_id, titulo, poster, nota, puntaje_tmdb from titulos
-      where nota is not null and puntaje_tmdb is not null
+      where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}
       order by abs(nota - puntaje_tmdb) desc limit 3`,
     sql<{ anio: number; cantidad: number }[]>`
-      select extract(year from terminado_en at time zone 'America/Argentina/Buenos_Aires')::int as anio,
-             count(*)::int as cantidad
+      select extract(year from terminado_en at time zone ${TZ})::int as anio, count(*)::int as cantidad
       from titulos where estado = 'vista' and terminado_en is not null
       group by anio order by anio`,
-    contarPorEstado(),
+    sql<{ anio: number }[]>`
+      select distinct extract(year from f at time zone ${TZ})::int as anio from (
+        select terminado_en as f from titulos where terminado_en is not null
+        union all select visto_en from episodios_vistos
+      ) x order by anio desc`,
   ]);
 
   const series = vistas.find((v) => v.media === "tv")?.n ?? 0;
@@ -258,10 +284,15 @@ export async function getStats(): Promise<Stats> {
 
   return {
     vistas: { total: series + pelis, series, pelis },
-    enLista,
     capitulos: episodios[0]?.n ?? 0,
     minutos: (minutosPelis[0]?.m ?? 0) + (episodios[0]?.m ?? 0),
-    generos,
+    generos: generos.map((g) => ({
+      genero: g.genero,
+      cantidad: g.cantidad,
+      porcentaje: g.total > 0 ? Math.round((g.cantidad / g.total) * 100) : 0,
+      nota: g.nota,
+      poster: g.poster,
+    })),
     promedio: { mio: promedio[0]?.mio ?? null, tmdb: promedio[0]?.tmdb ?? null, cantidad: promedio[0]?.n ?? 0 },
     diferencias: diferencias.map((d) => ({
       media: d.media,
@@ -272,5 +303,6 @@ export async function getStats(): Promise<Stats> {
       tmdb: d.puntaje_tmdb,
     })),
     porAnio,
+    anios: anios.map((a) => a.anio),
   };
 }
