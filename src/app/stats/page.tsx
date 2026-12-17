@@ -4,6 +4,7 @@ import { getStats } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
 import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoFuego, IconoReloj, SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
+import { GraficoMeses } from "@/components/GraficoMeses";
 import { decimal } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
@@ -20,17 +21,10 @@ function nombreMes(yyyymm: string) {
   return MESES[Number(yyyymm.slice(5, 7)) - 1] ?? yyyymm;
 }
 
-/** Tope "redondo" para el eje y, con 4 divisiones. */
-function escala(max: number) {
-  const paso = Math.max(1, Math.ceil(max / 4));
-  return { tope: paso * 4, marcas: [4, 3, 2, 1, 0].map((i) => i * paso) };
-}
-
 export default async function Estadisticas({ searchParams }: { searchParams: { periodo?: string } }) {
   const pedido = Number(searchParams.periodo);
   const periodo = Number.isInteger(pedido) && pedido > 1900 ? pedido : null;
   const s = await getStats(periodo ?? undefined);
-  const { tope, marcas } = escala(Math.max(1, ...s.porAnio.map((a) => a.cantidad)));
   const diff = s.promedio.mio != null && s.promedio.tmdb != null ? s.promedio.mio - s.promedio.tmdb : null;
   const anios = periodo && !s.anios.includes(periodo) ? [periodo, ...s.anios] : s.anios;
 
@@ -186,44 +180,15 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
         </section>
 
         <section className="stats-bloque">
-          <h2 className="seccion-h">Títulos vistos por año</h2>
-          {s.porAnio.length === 0 ? (
-            <p className="nota-chica">Cuando marques algo como Vista, va a aparecer acá según el año en que lo terminaste.</p>
+          <h2 className="seccion-h">Mes a mes</h2>
+          {s.porMes.every((m) => m.minutos === 0 && m.titulos === 0) ? (
+            <p className="nota-chica">
+              {periodo
+                ? `No hay nada marcado en ${periodo}.`
+                : "Cuando marques capítulos o termines algo, vas a ver acá cuánto miraste cada mes."}
+            </p>
           ) : (
-            <div className="grafico">
-              <div className="grafico-eje" aria-hidden="true">
-                {marcas.map((m) => (
-                  <span key={m}>{m}</span>
-                ))}
-              </div>
-              <div className="grafico-area">
-                <div className="grafico-grilla" aria-hidden="true">
-                  {marcas.map((m) => (
-                    <span key={m} />
-                  ))}
-                </div>
-                <div className="columnas" role="list" aria-label="Títulos terminados por año">
-                  {s.porAnio.map((a) => (
-                    <Link
-                      key={a.anio}
-                      href={periodo === a.anio ? "/stats" : `/stats?periodo=${a.anio}`}
-                      replace
-                      className={`columna${periodo === a.anio ? " on" : ""}`}
-                      role="listitem"
-                      aria-label={`${a.anio}: ${a.cantidad} títulos`}
-                      title={`${a.anio}: ${a.cantidad} títulos`}
-                    >
-                      <span className="columna-pista">
-                        <span className="columna-barra" style={{ height: `${(a.cantidad / tope) * 100}%` }}>
-                          <span className="columna-valor">{a.cantidad}</span>
-                        </span>
-                      </span>
-                      <span className="columna-label">{a.anio}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <GraficoMeses key={periodo ?? "todo"} meses={s.porMes} ultimos12={!periodo} />
           )}
         </section>
 
