@@ -63,6 +63,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   // La primera página del servidor sirve solo para los filtros con los que se abrió la pantalla.
   const delServidor = useRef(primera ? { qs, datos: primera } : null);
   const sentinela = useRef<HTMLDivElement>(null);
+  const anclaFiltros = useRef<HTMLDivElement>(null);
   // Última posición de scroll mientras estoy en Explorar. No leo window.scrollY al
   // salir porque para entonces la ficha nueva ya llevó la página arriba de todo.
   const ultimoScroll = useRef(0);
@@ -201,7 +202,13 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
   const cambiar = (parcial: Partial<EstadoFiltros>) => {
     setFiltros((f) => ({ ...f, ...parcial }));
-    window.scrollTo({ top: 0 });
+    // Si estaba más abajo, vuelvo al comienzo de los resultados (no al principio de la página);
+    // si estaba más arriba (Vuelven, Para vos…), no me muevo.
+    const ancla = anclaFiltros.current;
+    if (ancla) {
+      const y = ancla.getBoundingClientRect().top + window.scrollY;
+      if (window.scrollY > y) window.scrollTo({ top: y });
+    }
   };
 
   const lista = resultados ?? datos.items;
@@ -253,6 +260,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
       {!resultados && destacados}
 
+      <div ref={anclaFiltros} aria-hidden="true" />
       {!resultados && (
         <div className="filtros-barra">
           <div className="modos" role="tablist">
