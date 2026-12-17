@@ -28,6 +28,8 @@ export interface TituloResumen {
   /** YYYY-MM-DD (estreno o primera emisión). Puede venir vacío. */
   fecha: string;
   poster: string | null;
+  /** Imagen horizontal (backdrop), para las tarjetas anchas. */
+  fondo?: string | null;
   puntaje: number | null;
   /** Estado en mi lista, si lo agregué. */
   estado?: Estado | null;

@@ -73,6 +73,7 @@ export async function getVuelven(): Promise<Map<number, Vuelta & { serie: Titulo
         tituloOriginal: s.titulo_original ?? "",
         fecha: nueva.fecha ?? "",
         poster: s.poster,
+        fondo: d.fondo,
         puntaje: null,
         estado: "vista",
       },

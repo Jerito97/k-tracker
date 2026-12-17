@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Desplegable } from "./Desplegable";
+import { IconoFlechaAbajo } from "./Iconos";
 import { ORDENES, type FiltrosLista as Filtros } from "@/lib/lista";
 
 /** Orden, tipo y género de Mi lista; quedan en la URL. */
@@ -25,7 +26,7 @@ export function FiltrosLista({ estado, filtros, generos }: { estado: string; fil
         label="Más recientes"
         todos="Más recientes"
         valor={filtros.orden}
-        texto={filtros.orden ? `Orden: ${ORDENES.find((o) => o.valor === filtros.orden)?.label}` : null}
+        icono={<IconoFlechaAbajo className="pill-caret pill-orden" />}
         opciones={ORDENES.map((o) => ({ valor: o.valor, label: o.label }))}
         onChange={(v) => ir({ orden: v as Filtros["orden"] })}
       />

@@ -3,7 +3,8 @@ import { novedadesDeSeguidos } from "@/lib/actores";
 import { getEstados } from "@/lib/biblioteca";
 import { getVuelven } from "@/lib/vuelven";
 import { diasHasta, fechaCorta, hoy } from "@/lib/fechas";
-import { PosterCard } from "./PosterCard";
+import Link from "next/link";
+import { FondoCard, PosterCard } from "./PosterCard";
 
 /** Filas de arriba de Explorar: "Para vos" y "De tus actores". Se cargan aparte, sin demorar la grilla. */
 export async function Destacados() {
@@ -24,18 +25,28 @@ export async function Destacados() {
     <div className="destacados">
       {vuelven.length > 0 && (
         <section className="destacado">
-          <h2 className="destacado-h">Vuelven</h2>
-          <div className="carrusel carrusel-chico">
+          <div className="destacado-fila">
+            <h2 className="destacado-h">Vuelven</h2>
+            {vuelven.length > 1 && (
+              <Link href="/lista?estado=vista&vuelven=1" className="destacado-mas">
+                Ver todos
+              </Link>
+            )}
+          </div>
+          <div className={`carrusel carrusel-fondo${vuelven.length === 1 ? " uno" : ""}`}>
             {vuelven.map((v) => (
-              <PosterCard
+              <FondoCard
                 key={v.serie.id}
                 media="tv"
                 id={v.serie.id}
                 titulo={v.serie.titulo}
                 tituloOriginal={v.serie.tituloOriginal}
+                fondo={v.serie.fondo}
                 poster={v.serie.poster}
                 insignia={`Temporada ${v.temporada}`}
-                linea={!v.fecha ? "Sin fecha todavía" : v.fecha > h ? `Vuelve el ${fechaCorta(v.fecha, true)}` : "Ya salió"}
+                linea={`Temporada ${v.temporada} · ${
+                  !v.fecha ? "Sin fecha todavía" : v.fecha > h ? `Vuelve el ${fechaCorta(v.fecha, true)}` : "Ya salió"
+                }`}
               />
             ))}
           </div>
@@ -44,18 +55,20 @@ export async function Destacados() {
       {novedades.length > 0 && (
         <section className="destacado">
           <h2 className="destacado-h">De tus actores</h2>
-          <div className="carrusel carrusel-chico">
+          <div className={`carrusel carrusel-fondo${novedades.length === 1 ? " uno" : ""}`}>
             {novedades.map((t) => (
-              <PosterCard
+              <FondoCard
                 key={`${t.media}:${t.id}`}
                 media={t.media}
                 id={t.id}
                 titulo={t.titulo}
                 tituloOriginal={t.tituloOriginal}
+                fondo={t.fondo}
                 poster={t.poster}
-                estado={estados.get(`${t.media}:${t.id}`) ?? null}
                 insignia={`★ ${t.actor}`}
+                estado={estados.get(`${t.media}:${t.id}`) ?? null}
                 linea={cuando(t.fecha, h)}
+                conCoreano
               />
             ))}
           </div>
@@ -89,5 +102,5 @@ function cuando(fecha: string, h: string): string {
     if (d === 1) return "Sale mañana";
     return d < 30 ? `En ${d} días` : `Sale el ${fechaCorta(fecha, true)}`;
   }
-  return fecha === h ? "Sale hoy" : `Salió el ${fechaCorta(fecha)}`;
+  return fecha === h ? "Sale hoy" : `Estreno ${fechaCorta(fecha)}`;
 }

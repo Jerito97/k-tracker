@@ -175,6 +175,7 @@ interface ResultadoRaw {
   release_date?: string;
   first_air_date?: string;
   poster_path: string | null;
+  backdrop_path?: string | null;
   vote_average: number;
   vote_count: number;
   popularity: number;
@@ -194,6 +195,7 @@ function aResumen(r: ResultadoRaw, media: Media): ConOrden {
     tituloOriginal: (media === "tv" ? r.original_name : r.original_title) || "",
     fecha: (media === "tv" ? r.first_air_date : r.release_date) || "",
     poster: img.poster(r.poster_path, "w342"),
+    fondo: img.poster(r.backdrop_path, "w780"),
     puntaje: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
     popularidad: r.popularity,
   };
@@ -325,7 +327,7 @@ export async function explorar(f: Filtros, desde: number) {
   }
 
   return {
-    items: items.map(({ popularidad: _p, ...rest }) => rest as TituloResumen),
+    items: items.map(({ popularidad: _p, fondo: _f, ...rest }) => rest as TituloResumen),
     hayMas,
     page: Math.min(page, limite),
   };
@@ -357,7 +359,7 @@ export async function buscar(query: string): Promise<TituloResumen[]> {
     .filter((r) => r.media_type === "tv" || r.media_type === "movie")
     .filter(esCoreano)
     .map((r) => aResumen(r, r.media_type as Media))
-    .map(({ popularidad: _p, ...rest }) => rest);
+    .map(({ popularidad: _p, fondo: _f, ...rest }) => rest);
 }
 
 /* ------------------------------------------------------------------- ficha */

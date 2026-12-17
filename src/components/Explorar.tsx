@@ -40,7 +40,7 @@ function lineaPara(modo: Modo, t: TituloResumen): string {
     if (d < 30) return `En ${d} días · ${fechaCorta(t.fecha, true)}`;
     return `Sale el ${fechaCorta(t.fecha, true)}`;
   }
-  if (modo === "estrenos") return `Estreno: ${fechaCorta(t.fecha)}`;
+  if (modo === "estrenos") return fechaCorta(t.fecha);
   return anio(t.fecha);
 }
 

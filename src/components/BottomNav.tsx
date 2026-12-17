@@ -27,6 +27,7 @@ export function BottomNav() {
           <Link key={href} href={href} className={`bottom-nav-item${on ? " on" : ""}`} aria-current={on ? "page" : undefined}>
             <Icono className="bottom-nav-icono" />
             <span className="bottom-nav-label">{label}</span>
+            <span className="bottom-nav-punto" aria-hidden="true" />
           </Link>
         );
       })}
