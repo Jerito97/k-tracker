@@ -1,0 +1,83 @@
+import Link from "next/link";
+import { PosterCard } from "@/components/PosterCard";
+import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
+import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
+import { anio } from "@/lib/fechas";
+import { ESTADOS, ESTADO_LABEL, esEstado, type Estado } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+const KO: Record<Estado, string> = { viendo: "보는 중", para_ver: "볼 것", vista: "완료", abandonada: "중단" };
+const VACIO: Record<Estado, string> = {
+  viendo: "No estás viendo nada. Elegí algo en Explorar.",
+  para_ver: "Tu lista de pendientes está vacía.",
+  vista: "Todavía no marcaste nada como Vista.",
+  abandonada: "Nada abandonado. ¡Bien ahí!",
+};
+
+/** Capítulos ya emitidos que no vi, por serie (solo para las que estoy viendo). */
+async function pendientes(ids: number[]): Promise<Map<number, number>> {
+  const [vistos, emitidos] = await Promise.all([
+    contarEpisodiosVistos(ids),
+    Promise.all(ids.map((id) => getDetalle("tv", id).then(capitulosEmitidos).catch(() => 0))),
+  ]);
+  return new Map(ids.map((id, i) => [id, Math.max(0, emitidos[i] - (vistos.get(id) ?? 0))]));
+}
+
+export default async function MiLista({ searchParams }: { searchParams: { estado?: string } }) {
+  const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
+  const [titulos, conteo] = await Promise.all([listar(estado), contarPorEstado()]);
+
+  const series = titulos.filter((t) => t.media === "tv").map((t) => t.id);
+  const sinVer = estado === "viendo" ? await pendientes(series) : new Map<number, number>();
+
+  return (
+    <>
+      <header className="pagina-header">
+        <h1 className="pagina-titulo">
+          Mi lista <span lang="ko">목록</span>
+        </h1>
+      </header>
+
+      <nav className="pestanas" aria-label="Estados">
+        {ESTADOS.map((e) => (
+          <Link
+            key={e}
+            href={e === "viendo" ? "/lista" : `/lista?estado=${e}`}
+            className={`pestana${e === estado ? " on" : ""}`}
+            aria-current={e === estado ? "page" : undefined}
+            replace
+          >
+            <span className="pestana-ko" lang="ko">{KO[e]}</span>
+            {ESTADO_LABEL[e]} <span className="pestana-n">{conteo[e]}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {titulos.length === 0 ? (
+        <p className="vacio">{VACIO[estado]}</p>
+      ) : (
+        <main className="grilla">
+          {titulos.map((t, i) => {
+            const n = sinVer.get(t.id) ?? 0;
+            return (
+              <PosterCard
+                key={`${t.media}:${t.id}`}
+                media={t.media}
+                id={t.id}
+                titulo={t.titulo}
+                tituloOriginal={t.tituloOriginal}
+                poster={t.poster}
+                puntaje={t.puntajeTmdb}
+                miNota={t.nota}
+                linea={anio(t.fecha)}
+                insignia={t.media === "tv" && n > 0 ? `${n} sin ver` : null}
+                prioridad={i < 4}
+              />
+            );
+          })}
+        </main>
+      )}
+    </>
+  );
+}
