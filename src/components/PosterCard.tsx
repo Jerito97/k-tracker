@@ -51,7 +51,7 @@ export function PosterCard(p: Props) {
 
         <div className="poster-pie">
           {p.insignia && <span className="poster-insignia">{p.insignia}</span>}
-          {tieneHangul(p.tituloOriginal) && (
+          {tieneHangul(p.tituloOriginal) && p.tituloOriginal !== p.titulo && (
             <div className="poster-ko" lang="ko">
               {p.tituloOriginal}
             </div>
