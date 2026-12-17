@@ -178,6 +178,9 @@ export function Capitulos({ tvId, episodios, vistos: vistosIniciales, hoy }: Pro
               {siguiente.fecha ? ` · ${fechaCorta(siguiente.fecha)}` : ""}
               {siguiente.duracion ? ` · ${siguiente.duracion} min` : ""}
             </p>
+            {siguiente.resumen && (
+              <SinSpoilers key={clave(siguiente)} texto={siguiente.resumen} enIngles={siguiente.resumenEnIngles} />
+            )}
           </>
         ) : (
           <p className="al-dia">¡Viste todos los capítulos!</p>
@@ -213,5 +216,24 @@ export function Capitulos({ tvId, episodios, vistos: vistosIniciales, hoy }: Pro
         {error && <p className="error">{error}</p>}
       </section>
     </>
+  );
+}
+
+/** Sinopsis del próximo capítulo, tapada hasta que la toco (puede tener spoilers). */
+function SinSpoilers({ texto, enIngles }: { texto: string; enIngles: boolean }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <div className={`sin-spoilers${ver ? " visible" : ""}`}>
+      <p className="sin-spoilers-texto" lang={enIngles ? "en" : "es"} aria-hidden={!ver}>
+        {texto}
+      </p>
+      {ver ? (
+        enIngles && <p className="nota-chica">Sinopsis en inglés.</p>
+      ) : (
+        <button className="sin-spoilers-boton" onClick={() => setVer(true)}>
+          Ver de qué trata (puede tener spoilers)
+        </button>
+      )}
+    </div>
   );
 }

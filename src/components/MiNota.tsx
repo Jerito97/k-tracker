@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Media } from "@/lib/types";
 import { guardar } from "./acciones";
+import { CompartirTarjeta } from "./CompartirTarjeta";
 
 interface Props {
   media: Media;
@@ -11,9 +12,10 @@ interface Props {
   nota: number | null;
   resena: string | null;
   enLista: boolean;
+  titulo: string;
 }
 
-export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, enLista }: Props) {
+export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, enLista, titulo }: Props) {
   const router = useRouter();
   const [nota, setNota] = useState<number | null>(notaInicial);
   const [resena, setResena] = useState(resenaInicial ?? "");
@@ -88,6 +90,7 @@ export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, en
           {estado === "guardando" ? "Guardando…" : "Guardar reseña"}
         </button>
       </div>
+      {enLista && (nota != null || guardada.trim()) && <CompartirTarjeta media={media} id={id} titulo={titulo} />}
     </section>
   );
 }

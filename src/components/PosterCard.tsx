@@ -3,6 +3,7 @@ import type { Estado, Media } from "@/lib/types";
 import { ESTADO_LABEL } from "@/lib/types";
 import { decimal } from "@/lib/fechas";
 import { IconoEstrella } from "./Iconos";
+import { tamano } from "@/lib/imagenes";
 
 interface Props {
   media: Media;
@@ -35,7 +36,7 @@ export function PosterCard(p: Props) {
     <Link href={hrefTitulo(p.media, p.id)} className="poster-card">
       {p.poster ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.poster} alt="" className="poster-img" loading={p.prioridad ? "eager" : "lazy"} decoding="async" />
+        <img src={tamano(p.poster, "w342") ?? ""} alt="" className="poster-img" loading={p.prioridad ? "eager" : "lazy"} decoding="async" />
       ) : (
         <div className="poster-vacio" lang="ko">
           {p.tituloOriginal || p.titulo}

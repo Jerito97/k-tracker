@@ -88,6 +88,8 @@ export interface Detalle {
   estadoProduccion: string | null;
   cadenas: string[];
   temporadas: Temporada[];
+  /** Temporadas anunciadas que todavía no tienen capítulos en TMDB. */
+  temporadasAnunciadas: Temporada[];
   totalEpisodios: number | null;
   ultimoEpisodio: EpisodioRef | null;
   proximoEpisodio: EpisodioRef | null;
@@ -125,4 +127,7 @@ export interface Episodio {
   nombre: string;
   fecha: string | null;
   duracion: number | null;
+  /** Sinopsis del capítulo (en español si TMDB la tiene). */
+  resumen: string;
+  resumenEnIngles: boolean;
 }

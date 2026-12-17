@@ -1,21 +1,46 @@
 import { getParaVos } from "@/lib/paravos";
 import { novedadesDeSeguidos } from "@/lib/actores";
 import { getEstados } from "@/lib/biblioteca";
+import { getVuelven } from "@/lib/vuelven";
 import { diasHasta, fechaCorta, hoy } from "@/lib/fechas";
 import { PosterCard } from "./PosterCard";
 
 /** Filas de arriba de Explorar: "Para vos" y "De tus actores". Se cargan aparte, sin demorar la grilla. */
 export async function Destacados() {
-  const [paraVos, novedades, estados] = await Promise.all([
+  const [paraVos, novedades, estados, mapaVuelven] = await Promise.all([
     getParaVos().catch(() => []),
     novedadesDeSeguidos().catch(() => []),
     getEstados().catch(() => new Map()),
+    getVuelven().catch(() => new Map()),
   ]);
-  if (paraVos.length === 0 && novedades.length === 0) return null;
   const h = hoy();
+  // Primero las que tienen fecha (la más cercana primero), después las confirmadas sin fecha.
+  const vuelven = [...mapaVuelven.values()].sort(
+    (a, b) => (a.fecha ?? "9999").localeCompare(b.fecha ?? "9999")
+  );
+  if (paraVos.length === 0 && novedades.length === 0 && vuelven.length === 0) return null;
 
   return (
     <div className="destacados">
+      {vuelven.length > 0 && (
+        <section className="destacado">
+          <h2 className="destacado-h">Vuelven</h2>
+          <div className="carrusel carrusel-chico">
+            {vuelven.map((v) => (
+              <PosterCard
+                key={v.serie.id}
+                media="tv"
+                id={v.serie.id}
+                titulo={v.serie.titulo}
+                tituloOriginal={v.serie.tituloOriginal}
+                poster={v.serie.poster}
+                insignia={`Temporada ${v.temporada}`}
+                linea={!v.fecha ? "Sin fecha todavía" : v.fecha > h ? `Vuelve el ${fechaCorta(v.fecha, true)}` : "Ya salió"}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       {novedades.length > 0 && (
         <section className="destacado">
           <h2 className="destacado-h">De tus actores</h2>

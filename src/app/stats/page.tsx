@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { tamano } from "@/lib/imagenes";
 import { getStats } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
 import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoFuego, IconoReloj, SkylineSeul } from "@/components/Iconos";
@@ -146,7 +147,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
                   title={`${g.genero}: ${g.cantidad} ${g.cantidad === 1 ? "título" : "títulos"}${g.nota != null ? ` · mi promedio ${decimal(g.nota)}` : ""}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {g.poster && <img src={g.poster} alt="" loading="lazy" />}
+                  {g.poster && <img src={tamano(g.poster, "w185") ?? ""} alt="" loading="lazy" />}
                   <span className="genero-scrim" />
                   <span className="genero-nombre">{g.genero}</span>
                   <span className="genero-pct">{g.porcentaje}%</span>
@@ -234,7 +235,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
                 <li key={`${d.media}:${d.id}`}>
                   <Link href={hrefTitulo(d.media, d.id)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {d.poster && <img src={d.poster} alt="" />}
+                    {d.poster && <img src={tamano(d.poster, "w92") ?? ""} alt="" />}
                     <span className="desacuerdo-titulo">{d.titulo}</span>
                     <span className="desacuerdo-notas">
                       <b>{d.nota}</b> vs {decimal(d.tmdb)}

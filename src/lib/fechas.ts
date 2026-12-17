@@ -63,3 +63,8 @@ export function nombreDia(fecha: string): string {
   const dia = DIAS[new Date(`${fecha}T12:00:00Z`).getUTCDay()];
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${Number(fecha.slice(8, 10))}`;
 }
+
+/** Día (YYYY-MM-DD, hora de Argentina) de una fecha ISO. */
+export function diaArgentina(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(iso));
+}
