@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PosterCard } from "./PosterCard";
-import { IconoBowl, IconoBuscar, IconoFiltros, IconoX, RamaCerezo } from "./Iconos";
+import { IconoBowl, IconoBuscar, IconoChispa, IconoFiltros, IconoX, RamaCerezo } from "./Iconos";
 import { HojaFiltros } from "./HojaFiltros";
 import { Desplegable } from "./Desplegable";
 import type { Proveedor, TituloResumen } from "@/lib/types";
@@ -294,6 +294,16 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
               todos="Todos los géneros"
               onChange={(v) => cambiar({ genero: v || undefined })}
             />
+            {filtros.modo !== "imprescindibles" && (
+              <button
+                className={`pill-toggle${filtros.prometen ? " on" : ""}`}
+                aria-pressed={!!filtros.prometen}
+                onClick={() => cambiar({ prometen: !filtros.prometen })}
+              >
+                <IconoChispa />
+                Prometen
+              </button>
+            )}
             <button
               className={`boton-filtros${extras > 0 ? " on" : ""}`}
               aria-label={extras > 0 ? `Más filtros (${extras} activos)` : "Más filtros"}
@@ -328,6 +338,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
             estado={t.estado}
             linea={resultados ? anio(t.fecha) : lineaPara(filtros.modo, t)}
             insignia={t.actor ? `★ ${t.actor}` : null}
+            motivo={resultados ? null : t.motivo}
             prioridad={i < 4}
           />
         ))}

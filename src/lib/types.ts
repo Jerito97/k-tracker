@@ -33,6 +33,8 @@ export interface TituloResumen {
   puntaje: number | null;
   /** Estado en mi lista, si lo agregué. */
   estado?: Estado | null;
+  /** Por qué tiene buena pinta (con "Solo las que prometen"). */
+  motivo?: string | null;
   /** Actor o actriz que sigo y que actúa en el título. */
   actor?: string | null;
 }

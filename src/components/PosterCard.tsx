@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Estado, Media } from "@/lib/types";
 import { ESTADO_LABEL } from "@/lib/types";
 import { decimal } from "@/lib/fechas";
-import { IconoEstrella } from "./Iconos";
+import { IconoChispa, IconoEstrella } from "./Iconos";
 import { tamano } from "@/lib/imagenes";
 
 interface Props {
@@ -20,6 +20,8 @@ interface Props {
   /** "vino" para lo que es mío (capítulos sin ver); rosa por defecto. */
   insigniaTono?: "vino";
   miNota?: number | null;
+  /** Por qué tiene buena pinta (ej: "Escrita por quien hizo Mr. Sunshine"). */
+  motivo?: string | null;
   /** Capítulos vistos sobre emitidos: muestra la barrita de progreso. */
   progreso?: { vistos: number; emitidos: number } | null;
   prioridad?: boolean;
@@ -97,6 +99,12 @@ export function PosterCard(p: Props) {
             )
           )}
         </div>
+        {p.motivo && (
+          <div className="poster-motivo">
+            <IconoChispa />
+            <span>{p.motivo}</span>
+          </div>
+        )}
         {p.progreso && p.progreso.emitidos > 0 && (
           <div className="poster-progreso">
             <span className="poster-barra" aria-hidden="true">

@@ -185,6 +185,7 @@ interface ResultadoRaw {
 
 interface ConOrden extends TituloResumen {
   popularidad: number;
+  votos: number;
 }
 
 function aResumen(r: ResultadoRaw, media: Media): ConOrden {
@@ -198,6 +199,7 @@ function aResumen(r: ResultadoRaw, media: Media): ConOrden {
     fondo: img.poster(r.backdrop_path, "w780"),
     puntaje: r.vote_count > 0 ? Math.round(r.vote_average * 10) / 10 : null,
     popularidad: r.popularity,
+    votos: r.vote_count,
   };
 }
 
@@ -280,7 +282,7 @@ async function totalEpisodios(id: number): Promise<number | null> {
   }
 }
 
-async function explorarPagina(f: Filtros, medias: Media[], genero: Genero | null, page: number) {
+async function explorarPagina(f: Filtros, medias: Media[], genero: Genero | null, page: number, seguidos: Set<number>) {
   const partes = await Promise.all(medias.map((m) => discover(m, f, genero, page)));
   let items = partes.flatMap((p) => p.items).filter((i) => i.poster);
 
@@ -297,15 +299,19 @@ async function explorarPagina(f: Filtros, medias: Media[], genero: Genero | null
       return n != null && n >= min && n <= max;
     });
   }
+  if (f.prometen) {
+    const motivos = await enLotes(items, 6, (i) => motivoPromete(i, seguidos).catch(() => null));
+    items = items.flatMap((i, idx) => (motivos[idx] ? [{ ...i, motivo: motivos[idx] }] : []));
+  }
   return { items, hayMas: partes.some((p) => p.hayMas) };
 }
 
 /**
- * Una "página" de Explorar. Si un filtro que se aplica después (capítulos) deja
+ * Una "página" de Explorar. Si un filtro que se aplica después (capítulos, prometen) deja
  * pocos resultados, sigue pidiendo hasta 3 páginas de TMDB.
  * Devuelve la última página de TMDB usada, para pedir la siguiente.
  */
-export async function explorar(f: Filtros, desde: number) {
+export async function explorar(f: Filtros, desde: number, seguidos: Set<number> = new Set()) {
   const generos = f.genero ? await getGeneros() : [];
   const genero = f.genero ? generos.find((g) => g.nombre === f.genero) ?? null : null;
 
@@ -318,16 +324,16 @@ export async function explorar(f: Filtros, desde: number) {
   const items: ConOrden[] = [];
   let page = desde;
   let hayMas = true;
-  const limite = f.capitulos ? desde + 2 : desde;
+  const limite = f.capitulos || f.prometen ? desde + 2 : desde;
   for (; page <= limite; page++) {
-    const r = await explorarPagina(f, medias, genero, page);
+    const r = await explorarPagina(f, medias, genero, page, seguidos);
     items.push(...r.items);
     hayMas = r.hayMas;
     if (!hayMas || items.length >= 10) break;
   }
 
   return {
-    items: items.map(({ popularidad: _p, fondo: _f, ...rest }) => rest as TituloResumen),
+    items: items.map(({ popularidad: _p, fondo: _f, votos: _v, ...rest }) => rest as TituloResumen),
     hayMas,
     page: Math.min(page, limite),
   };
@@ -359,7 +365,101 @@ export async function buscar(query: string): Promise<TituloResumen[]> {
     .filter((r) => r.media_type === "tv" || r.media_type === "movie")
     .filter(esCoreano)
     .map((r) => aResumen(r, r.media_type as Media))
-    .map(({ popularidad: _p, fondo: _f, ...rest }) => rest);
+    .map(({ popularidad: _p, fondo: _f, votos: _v, ...rest }) => rest);
+}
+
+
+/* ----------------------------------------------------- las que prometen */
+
+// Mismos parámetros que getDetalle: así la ficha y "prometen" comparten la caché.
+const PARAMS_DETALLE = {
+  language: "en-US",
+  append_to_response: "credits,translations,watch/providers,recommendations,similar",
+};
+
+/** Ya salió y arrancó bien. */
+const NOTA_PROMETE = 7.5;
+const VOTOS_PROMETE = 10;
+/** Con estos votos la nota ya dice algo: si es floja, no la salva el elenco. */
+const VOTOS_NOTA_FIRME = 30;
+const NOTA_FLOJA = 7;
+/** Obra anterior del guionista o director que cuenta como "éxito". */
+const NOTA_OBRA_PREVIA = 7.8;
+const VOTOS_OBRA_PREVIA = 100;
+/** Popularidad en TMDB desde la que alguien del elenco cuenta como figura. */
+const POPULARIDAD_FIGURA = 15;
+/** Popularidad del título desde la que hay "mucha expectativa". */
+const POPULARIDAD_TITULO = 15;
+const CANALES_FUERTES = ["Netflix", "tvN", "JTBC", "Disney+", "Coupang Play"];
+
+async function enLotes<T, R>(items: T[], tamano: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += tamano) out.push(...(await Promise.all(items.slice(i, i + tamano).map(fn))));
+  return out;
+}
+
+/** La obra coreana mejor recibida en la que la persona escribió o dirigió (sin contar la actual). */
+async function obraPrevia(personaId: number, sinContar: number): Promise<string | null> {
+  const d = await tmdb<{ crew?: (ResultadoRaw & { job?: string })[] }>(
+    `/person/${personaId}/combined_credits`,
+    { language: "en-US" },
+    DIA
+  );
+  const exitos = (d.crew ?? [])
+    .filter(
+      (c) =>
+        c.id !== sinContar &&
+        esCoreano(c) &&
+        /^(Writer|Screenplay|Director|Creator|Original Story|Story)$/.test(c.job ?? "") &&
+        c.vote_count >= VOTOS_OBRA_PREVIA &&
+        c.vote_average >= NOTA_OBRA_PREVIA
+    )
+    .sort((a, b) => b.vote_count - a.vote_count);
+  const e = exitos[0];
+  return e ? e.name || e.title || null : null;
+}
+
+/**
+ * Por qué un título tiene buena pinta, o null si no hay motivos.
+ * Si ya tiene muchos votos y nota floja, no promete. Si no, alcanza con uno fuerte (buena nota, alguien que sigo, guion o dirección con
+ * un éxito previo); si no, hacen falta dos de los otros (figura del elenco,
+ * canal fuerte, mucha expectativa).
+ */
+async function motivoPromete(t: ConOrden, seguidos: Set<number>): Promise<string | null> {
+  if (t.puntaje != null && t.votos >= VOTOS_PROMETE && t.puntaje >= NOTA_PROMETE) {
+    return `Arrancó con ★ ${t.puntaje.toLocaleString("es-AR", { minimumFractionDigits: 1 })}`;
+  }
+  if (t.puntaje != null && t.votos >= VOTOS_NOTA_FIRME && t.puntaje < NOTA_FLOJA) return null;
+
+  const d = await tmdb<DetalleRaw>(`/${t.media}/${t.id}`, PARAMS_DETALLE, HORA * 3);
+  const elenco = [...(d.credits?.cast ?? [])].sort((a, b) => a.order - b.order);
+
+  const seguido = elenco.slice(0, 8).find((c) => seguidos.has(c.id));
+  if (seguido) return `Con ${seguido.name}, que seguís`;
+
+  // Guion primero (en los k-dramas pesa más), después dirección.
+  const crew = d.credits?.crew ?? [];
+  const guion = [
+    ...(d.created_by ?? []),
+    ...crew.filter((c) => /^(Writer|Screenplay)$/.test(c.job)),
+  ];
+  const direccion = crew.filter((c) => c.job === "Director");
+  const candidatos = [
+    ...guion.slice(0, 1).map((p) => ({ p, verbo: "Escrita" })),
+    ...direccion.slice(0, 1).map((p) => ({ p, verbo: "Dirigida" })),
+  ];
+  for (const { p, verbo } of candidatos) {
+    const obra = await obraPrevia(p.id, t.id).catch(() => null);
+    if (obra) return `${verbo} por quien hizo ${obra}`;
+  }
+
+  const medios: string[] = [];
+  const figura = elenco.slice(0, 3).find((c) => (c.popularity ?? 0) >= POPULARIDAD_FIGURA);
+  if (figura) medios.push(`Con ${figura.name}`);
+  const canal = d.networks?.find((n) => CANALES_FUERTES.includes(n.name))?.name;
+  if (canal) medios.push(`De ${canal}`);
+  if ((d.popularity ?? t.popularidad) >= POPULARIDAD_TITULO) medios.push("Mucha expectativa");
+  return medios.length >= 2 ? medios.slice(0, 2).join(" · ") : null;
 }
 
 /* ------------------------------------------------------------------- ficha */
@@ -387,7 +487,12 @@ interface DetalleRaw {
   seasons?: { season_number: number; name: string; episode_count: number; air_date: string | null }[];
   last_episode_to_air?: EpisodioRaw | null;
   next_episode_to_air?: EpisodioRaw | null;
-  credits?: { cast: { id: number; name: string; character: string; profile_path: string | null; order: number }[] };
+  credits?: {
+    cast: { id: number; name: string; character: string; profile_path: string | null; order: number; popularity?: number }[];
+    crew?: { id: number; name: string; job: string }[];
+  };
+  created_by?: { id: number; name: string }[];
+  popularity?: number;
   translations?: {
     translations: { iso_639_1: string; iso_3166_1: string; data: { overview?: string } }[];
   };
@@ -452,7 +557,7 @@ function aProveedores(list: ProveedorRaw[] | undefined): Proveedor[] {
 export async function getDetalle(media: Media, id: number): Promise<Detalle> {
   const d = await tmdb<DetalleRaw>(
     `/${media}/${id}`,
-    { language: "en-US", append_to_response: "credits,translations,watch/providers,recommendations,similar" },
+    PARAMS_DETALLE,
     HORA * 3
   );
   const tv = media === "tv";
