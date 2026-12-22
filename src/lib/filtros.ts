@@ -13,6 +13,8 @@ export interface EstadoFiltros {
   puntajeMin?: number;
   capitulos?: Capitulos;
   ocultarVistas?: boolean;
+  /** Solo las que tienen buena pinta (buena nota, o equipo/elenco con buen historial). */
+  prometen?: boolean;
 }
 
 export const FILTROS_INICIALES: EstadoFiltros = { modo: "estrenos", tipo: "todo" };
@@ -57,6 +59,7 @@ export function leerFiltros(p: URLSearchParams): EstadoFiltros {
     puntajeMin: num(p.get("puntaje")),
     capitulos: cap === "cortas" || cap === "medias" || cap === "largas" ? cap : undefined,
     ocultarVistas: p.get("ocultar") === "1",
+    prometen: p.get("prometen") === "1" && modo !== "imprescindibles",
   };
 }
 
@@ -70,6 +73,7 @@ export function escribirFiltros(f: EstadoFiltros): URLSearchParams {
   if (f.puntajeMin) p.set("puntaje", String(f.puntajeMin));
   if (f.capitulos) p.set("cap", f.capitulos);
   if (f.ocultarVistas) p.set("ocultar", "1");
+  if (f.prometen && f.modo !== "imprescindibles") p.set("prometen", "1");
   return p;
 }
 

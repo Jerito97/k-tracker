@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { explorar } from "@/lib/tmdb";
 import { getEstados } from "@/lib/biblioteca";
-import { mapaDeSeguidos } from "@/lib/actores";
+import { idsSeguidos, mapaDeSeguidos } from "@/lib/actores";
 import { leerFiltros } from "@/lib/filtros";
 import { errorJson } from "../_util";
 
@@ -14,7 +14,9 @@ export async function GET(req: NextRequest) {
     const page = Math.min(Math.max(Number(params.get("page")) || 1, 1), 500);
 
     const [{ items, hayMas, page: ultima }, estados, actores] = await Promise.all([
-      explorar(filtros, page),
+      (filtros.prometen ? idsSeguidos().catch(() => new Set<number>()) : Promise.resolve(undefined)).then((s) =>
+        explorar(filtros, page, s)
+      ),
       getEstados(),
       mapaDeSeguidos(),
     ]);

@@ -4,6 +4,11 @@ import { getPersona } from "./tmdb";
 import { hoy, sumarDias } from "./fechas";
 import type { ActorSeguido, Credito, TituloResumen } from "./types";
 
+/** Ids de los actores que sigo (para "Solo las que prometen"). */
+export async function idsSeguidos(): Promise<Set<number>> {
+  return new Set((await getSeguidos()).map((a) => a.id));
+}
+
 export async function getSeguidos(): Promise<ActorSeguido[]> {
   const sql = await db();
   return sql<ActorSeguido[]>`select id, nombre, foto from actores_seguidos order by seguido_en desc`;

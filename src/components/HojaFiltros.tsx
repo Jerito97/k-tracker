@@ -37,7 +37,8 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
       filtros.proveedor ||
       filtros.puntajeMin ||
       filtros.capitulos ||
-      filtros.ocultarVistas,
+      filtros.ocultarVistas ||
+      filtros.prometen,
   );
 
   return (
@@ -105,6 +106,17 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
               onChange={(v) => cambiar({ capitulos: (v || undefined) as EstadoFiltros["capitulos"] })}
             />
           )}
+          {filtros.modo !== "imprescindibles" && (
+            <label className="hoja-fila">
+              <span className="hoja-label">Solo las que prometen</span>
+              <input
+                type="checkbox"
+                className="hoja-switch"
+                checked={!!filtros.prometen}
+                onChange={(e) => cambiar({ prometen: e.target.checked })}
+              />
+            </label>
+          )}
           <label className="hoja-fila">
             <span className="hoja-label">Ocultar lo que ya vi</span>
             <input
@@ -129,6 +141,7 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
                 puntajeMin: undefined,
                 capitulos: undefined,
                 ocultarVistas: false,
+                prometen: false,
               })
             }
           >

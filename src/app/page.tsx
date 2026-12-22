@@ -2,7 +2,7 @@ import { Explorar, type OpcionesFiltros, type PaginaExplorar } from "@/component
 import { explorar, getGeneros, getProveedores } from "@/lib/tmdb";
 import { Suspense } from "react";
 import { getEstados } from "@/lib/biblioteca";
-import { mapaDeSeguidos } from "@/lib/actores";
+import { idsSeguidos, mapaDeSeguidos } from "@/lib/actores";
 import { Destacados } from "@/components/Destacados";
 import { leerFiltros } from "@/lib/filtros";
 import { hoy } from "@/lib/fechas";
@@ -53,7 +53,9 @@ export default async function Inicio({
 async function primeraPagina(filtros: ReturnType<typeof leerFiltros>): Promise<PaginaExplorar | null> {
   try {
     const [{ items, hayMas, page }, estados, actores] = await Promise.all([
-      explorar(filtros, 1),
+      (filtros.prometen ? idsSeguidos().catch(() => new Set<number>()) : Promise.resolve(undefined)).then((s) =>
+        explorar(filtros, 1, s)
+      ),
       getEstados(),
       mapaDeSeguidos(),
     ]);
