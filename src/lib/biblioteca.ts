@@ -289,6 +289,18 @@ export async function contarEpisodiosVistos(tvIds: number[]): Promise<Map<number
   return new Map(filas.map((f) => [f.tv_id, f.n]));
 }
 
+/** Capítulos vistos de varias series ("temporada-episodio"), para saber cuál sigue. */
+export async function episodiosVistosPorSerie(tvIds: number[]): Promise<Map<number, Set<string>>> {
+  const out = new Map<number, Set<string>>(tvIds.map((id) => [id, new Set<string>()]));
+  if (tvIds.length === 0) return out;
+  const sql = await db();
+  const filas = await sql<{ tv_id: number; temporada: number; episodio: number }[]>`
+    select tv_id, temporada, episodio from episodios_vistos
+    where tv_id = any(${sql.array(tvIds)}::int[])`;
+  for (const f of filas) out.get(f.tv_id)?.add(`${f.temporada}-${f.episodio}`);
+  return out;
+}
+
 export interface EpisodioMarca {
   temporada: number;
   episodio: number;
@@ -337,11 +349,40 @@ export interface Stats {
   porMes: { mes: string; minutos: number; titulos: number }[];
   /** Años con actividad, para el selector de período. */
   anios: number[];
-  /** Días seguidos mirando algo (capítulos o títulos terminados). */
   /** El mes con más horas vistas. */
   mesRecord: { mes: string; minutos: number } | null;
   actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
+  records: Records;
 }
+
+export interface MarcaRecord {
+  media: Media;
+  id: number;
+  titulo: string;
+  poster: string | null;
+  /** Capítulos, minutos o días, según el récord. */
+  capitulos: number;
+  minutos: number;
+  dias: number;
+}
+
+export interface Records {
+  /** La serie que terminé en menos días. */
+  rapida: MarcaRecord | null;
+  /** La que más me duró de principio a fin. */
+  lenta: MarcaRecord | null;
+  /** La serie con más capítulos vistos. */
+  larga: MarcaRecord | null;
+  /** La película más larga. */
+  peli: MarcaRecord | null;
+}
+
+/**
+ * Para los récords de tiempo solo cuentan las series con capítulos marcados en
+ * al menos 3 días distintos: las que cargué de una vez (ya vistas antes) no
+ * dicen nada sobre cuánto tardé.
+ */
+const DIAS_MINIMOS_RECORD = 3;
 
 
 /**
@@ -377,7 +418,7 @@ export async function getStats(anio?: number): Promise<Stats> {
   const desde = mesesDelGrafico[0];
   const hasta = mesesDelGrafico[mesesDelGrafico.length - 1];
 
-  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, anios, meses, actores, minutosMes, titulosMes] = await Promise.all([
+  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, anios, meses, actores, minutosMes, titulosMes, seriesRecord, peliRecord] = await Promise.all([
     sql<{ media: Media; n: number }[]>`
       select media, count(*)::int as n from titulos
       where estado = 'vista' ${enAnio(terminado())} group by media`,
@@ -444,6 +485,19 @@ export async function getStats(anio?: number): Promise<Stats> {
       from titulos where estado = 'vista' and terminado_en is not null
         and to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta}
       group by mes`,
+    sql<{ tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[]>`
+      select t.tmdb_id, t.titulo, t.poster,
+        count(*)::int as caps,
+        coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as minutos,
+        count(distinct (e.visto_en at time zone ${TZ})::date)::int as dias_distintos,
+        ((max(e.visto_en at time zone ${TZ}))::date - (min(e.visto_en at time zone ${TZ}))::date + 1)::int as dias
+      from titulos t join episodios_vistos e on e.tv_id = t.tmdb_id
+      where t.media = 'tv' and t.estado = 'vista' ${enAnio(sql`t.terminado_en`)}
+      group by t.tmdb_id, t.titulo, t.poster`,
+    sql<{ tmdb_id: number; titulo: string; poster: string | null; duracion: number }[]>`
+      select tmdb_id, titulo, poster, duracion from titulos
+      where media = 'movie' and estado = 'vista' and duracion is not null ${enAnio(terminado())}
+      order by duracion desc limit 1`,
   ]);
   const minPorMes = new Map(minutosMes.map((m) => [m.mes, m.minutos]));
   const titPorMes = new Map(titulosMes.map((m) => [m.mes, m.n]));
@@ -476,5 +530,34 @@ export async function getStats(anio?: number): Promise<Stats> {
     anios: anios.map((a) => a.anio),
     mesRecord: meses[0] && meses[0].minutos > 0 ? meses[0] : null,
     actores,
+    records: armarRecords(seriesRecord, peliRecord[0] ?? null),
+  };
+}
+
+function armarRecords(
+  series: { tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[],
+  peli: { tmdb_id: number; titulo: string; poster: string | null; duracion: number } | null,
+): Records {
+  const aRecord = (s: (typeof series)[number]): MarcaRecord => ({
+    media: "tv",
+    id: s.tmdb_id,
+    titulo: s.titulo,
+    poster: s.poster,
+    capitulos: s.caps,
+    minutos: s.minutos,
+    dias: s.dias,
+  });
+  const conTiempo = series.filter((s) => s.dias_distintos >= DIAS_MINIMOS_RECORD);
+  const rapida = [...conTiempo].sort((a, b) => a.dias - b.dias || b.caps - a.caps)[0];
+  const lenta = [...conTiempo].sort((a, b) => b.dias - a.dias || b.caps - a.caps)[0];
+  const larga = [...series].sort((a, b) => b.caps - a.caps || b.minutos - a.minutos)[0];
+  return {
+    rapida: rapida ? aRecord(rapida) : null,
+    // Si hay una sola serie con fechas, la más rápida y la más lenta serían la misma.
+    lenta: lenta && lenta !== rapida ? aRecord(lenta) : null,
+    larga: larga ? aRecord(larga) : null,
+    peli: peli
+      ? { media: "movie", id: peli.tmdb_id, titulo: peli.titulo, poster: peli.poster, capitulos: 0, minutos: peli.duracion, dias: 0 }
+      : null,
   };
 }

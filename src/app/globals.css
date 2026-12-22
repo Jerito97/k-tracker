@@ -3347,3 +3347,138 @@ img {
 .filtros-basicos .pill-toggle {
   padding: 0 12px 0 10px;
 }
+
+/* ------------------------------------------------ "+ Cap." en Viendo */
+
+/* El botón va abajo a la derecha del póster (que mide 1,35 veces el ancho de la tarjeta). */
+.poster-con-accion {
+  position: relative;
+  display: flex;
+  container-type: inline-size;
+}
+
+.poster-con-accion > .poster-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.boton-siguiente {
+  position: absolute;
+  top: calc(135cqw - 44px);
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 250, 247, 0.95);
+  color: var(--vino-osc);
+  box-shadow: 0 3px 10px rgba(40, 10, 20, 0.28);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.12s ease, opacity 0.2s;
+}
+
+.boton-siguiente span {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.boton-siguiente svg {
+  width: 15px;
+  height: 15px;
+}
+
+.boton-siguiente:active {
+  transform: scale(0.94);
+}
+
+.boton-siguiente.guardando {
+  opacity: 0.6;
+}
+
+.boton-siguiente.hecho {
+  background: var(--verde);
+  color: #fff;
+}
+
+.boton-siguiente.error {
+  background: var(--vino);
+  color: #fff;
+}
+
+/* Puntito en Mi lista cuando hoy sale un capítulo de lo que estoy viendo. */
+.bottom-nav-icono-caja {
+  position: relative;
+  display: inline-flex;
+}
+
+.bottom-nav-aviso {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--nav-fondo);
+  border-radius: 50%;
+  background: var(--acento);
+  box-sizing: content-box;
+}
+
+/* ------------------------------------------------------------- récords */
+
+.records {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--blanco);
+  color: var(--tinta);
+}
+
+.record img,
+.record-sin {
+  flex: none;
+  width: 44px;
+  height: 62px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--fondo-3);
+}
+
+.record-texto {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.record-titulo {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.record-detalle {
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--tinta-2);
+}
