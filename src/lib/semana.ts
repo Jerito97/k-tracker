@@ -24,11 +24,12 @@ export interface DiaSemana {
  * Capítulos que salen de hoy a 6 días, de las series que estoy viendo o tengo para ver.
  * Usa la ficha y las temporadas de TMDB (en caché), así que es barato.
  */
-export async function getSemana(): Promise<DiaSemana[]> {
+export async function getSemana(soloViendo = false): Promise<DiaSemana[]> {
   const sql = await db();
+  const estados = soloViendo ? ["viendo"] : ["viendo", "para_ver"];
   const series = await sql<{ tmdb_id: number; titulo: string; titulo_original: string | null; poster: string | null }[]>`
     select tmdb_id, titulo, titulo_original, poster from titulos
-    where media = 'tv' and estado in ('viendo', 'para_ver')`;
+    where media = 'tv' and estado = any(${sql.array(estados)}::text[])`;
   if (series.length === 0) return [];
 
   const desde = hoy();
@@ -81,4 +82,11 @@ export async function getSemana(): Promise<DiaSemana[]> {
       fecha,
       estrenos: estrenos.sort((a, b) => a.titulo.localeCompare(b.titulo) || a.episodio - b.episodio),
     }));
+}
+
+/** Capítulos de lo que estoy viendo que salen hoy y todavía no vi (para el puntito de Mi lista). */
+export async function capitulosDeHoy(): Promise<number> {
+  const h = hoy();
+  const dias = await getSemana(true);
+  return dias.find((d) => d.fecha === h)?.estrenos.filter((e) => !e.visto).length ?? 0;
 }

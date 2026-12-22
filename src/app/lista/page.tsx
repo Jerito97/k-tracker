@@ -9,9 +9,11 @@ import { getSeguidos } from "@/lib/actores";
 import { getVuelven, textoVuelta } from "@/lib/vuelven";
 import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
-import { contarEpisodiosVistos, contarPorEstado, listar } from "@/lib/biblioteca";
+import { contarPorEstado, episodiosVistosPorSerie, listar } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
-import { anio } from "@/lib/fechas";
+import { BotonSiguiente } from "@/components/BotonSiguiente";
+import type { Detalle } from "@/lib/types";
+import { anio, diasHasta, fechaCorta, hoy } from "@/lib/fechas";
 import { ESTADOS, ESTADO_LABEL, esEstado, type Estado } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -23,21 +25,72 @@ const VACIO: Record<Estado, string> = {
   abandonada: "Nada abandonado. ¡Bien ahí!",
 };
 
-/** Capítulos vistos y emitidos, por serie (solo para las que estoy viendo). */
-async function progresos(ids: number[]): Promise<Map<number, { vistos: number; emitidos: number }>> {
-  const [vistos, emitidos] = await Promise.all([
-    contarEpisodiosVistos(ids),
-    Promise.all(
-      ids.map((id) =>
-        getDetalle("tv", id)
-          .then(capitulosEmitidos)
-          .catch(() => 0),
-      ),
-    ),
+interface Progreso {
+  vistos: number;
+  emitidos: number;
+  /** El primer capítulo ya emitido que no vi (para el botón "+ Cap."). */
+  siguiente: { temporada: number; episodio: number } | null;
+}
+
+/** Capítulos vistos y emitidos, y cuál sigue, por serie (solo para las que estoy viendo). */
+async function progresos(ids: number[]): Promise<Map<number, Progreso>> {
+  const [vistos, detalles] = await Promise.all([
+    episodiosVistosPorSerie(ids),
+    Promise.all(ids.map((id) => getDetalle("tv", id).catch(() => null))),
   ]);
   return new Map(
-    ids.map((id, i) => [id, { vistos: Math.min(vistos.get(id) ?? 0, emitidos[i]), emitidos: emitidos[i] }]),
+    ids.map((id, i) => {
+      const d = detalles[i];
+      const visto = vistos.get(id) ?? new Set<string>();
+      const emitidos = d ? capitulosEmitidos(d) : 0;
+      return [
+        id,
+        { vistos: Math.min(visto.size, emitidos), emitidos, siguiente: d ? siguienteCapitulo(d, visto) : null },
+      ];
+    }),
   );
+}
+
+function siguienteCapitulo(d: Detalle, vistos: Set<string>): Progreso["siguiente"] {
+  const u = d.ultimoEpisodio;
+  if (!u) return null;
+  const temporadas = d.temporadas.filter((t) => t.numero > 0).sort((a, b) => a.numero - b.numero);
+  for (const t of temporadas) {
+    for (let e = 1; e <= t.episodios; e++) {
+      if (t.numero > u.temporada || (t.numero === u.temporada && e > u.episodio)) return null;
+      if (!vistos.has(`${t.numero}-${e}`)) return { temporada: t.numero, episodio: e };
+    }
+  }
+  return null;
+}
+
+/** Fecha de estreno actual (según TMDB) de lo que tengo para ver y todavía no salió. */
+async function estrenosPendientes(titulos: { media: "tv" | "movie"; id: number; fecha: string | null }[]) {
+  const h = hoy();
+  const candidatos = titulos.filter((t) => !t.fecha || t.fecha > h).slice(0, 30);
+  const fechas = await Promise.all(
+    candidatos.map((t) =>
+      getDetalle(t.media, t.id)
+        .then((d) => d.estreno)
+        .catch(() => t.fecha),
+    ),
+  );
+  const out = new Map<string, string>();
+  candidatos.forEach((t, i) => {
+    const f = fechas[i];
+    if (f && f > h) out.set(`${t.media}:${t.id}`, f);
+  });
+  return out;
+}
+
+function textoEstreno(fecha: string): string {
+  const d = diasHasta(fecha);
+  if (d <= 0) return "Sale hoy";
+  if (d === 1) return "Sale mañana";
+  if (d < 30) return `En ${d} días`;
+  // Dentro del próximo año no hace falta el año: "Sale el 5 feb".
+  const corta = fechaCorta(fecha, true);
+  return `Sale el ${d < 300 ? corta.replace(/\s\d{4}$/, "") : corta}`;
 }
 
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
@@ -58,9 +111,8 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
 
   const series = titulos.filter((t) => t.media === "tv" && t.estado === "viendo").map((t) => t.id);
   const progreso =
-    (estado === "viendo" || buscando) && series.length > 0
-      ? await progresos(series)
-      : new Map<number, { vistos: number; emitidos: number }>();
+    (estado === "viendo" || buscando) && series.length > 0 ? await progresos(series) : new Map<number, Progreso>();
+  const proximos = estado === "para_ver" && !buscando ? await estrenosPendientes(titulos) : new Map<string, string>();
   const activa = buscando ? null : verActores ? "actores" : estado;
   // "Ver todos" de Vuelven, en Explorar: solo las vistas que tienen temporada nueva.
   const soloVuelven = estado === "vista" && !verActores && !buscando && searchParams.vuelven === "1";
@@ -153,7 +205,8 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
               {mostrados.map((t, i) => {
                 const pr = progreso.get(t.id) ?? null;
                 const n = pr ? pr.emitidos - pr.vistos : 0;
-                return (
+                const sale = proximos.get(`${t.media}:${t.id}`);
+                const tarjeta = (
                   <PosterCard
                     key={`${t.media}:${t.id}`}
                     media={t.media}
@@ -164,18 +217,32 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                     puntaje={t.puntajeTmdb}
                     miNota={t.nota}
                     estado={buscando ? t.estado : null}
-                    linea={anio(t.fecha)}
+                    linea={anio(sale ?? t.fecha)}
                     insignia={
                       t.media === "tv" && n > 0
                         ? `${n} sin ver`
                         : t.media === "tv" && vuelven.has(t.id)
                           ? textoVuelta(vuelven.get(t.id)!)
-                          : null
+                          : sale
+                            ? textoEstreno(sale)
+                            : null
                     }
                     insigniaTono={n > 0 ? "vino" : undefined}
                     progreso={pr}
                     prioridad={i < 4}
                   />
+                );
+                if (!pr?.siguiente || t.estado !== "viendo") return tarjeta;
+                return (
+                  <div key={`${t.media}:${t.id}`} className="poster-con-accion">
+                    {tarjeta}
+                    <BotonSiguiente
+                      key={`${pr.siguiente.temporada}-${pr.siguiente.episodio}`}
+                      tvId={t.id}
+                      temporada={pr.siguiente.temporada}
+                      episodio={pr.siguiente.episodio}
+                    />
+                  </div>
                 );
               })}
             </main>

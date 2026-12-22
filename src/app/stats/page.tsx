@@ -1,7 +1,7 @@
 import { PaginaMarca } from "@/components/PaginaMarca";
 import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
-import { getStats } from "@/lib/biblioteca";
+import { getStats, type MarcaRecord } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
 import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoPlay, IconoReloj, SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
@@ -22,6 +22,37 @@ function diasEnteros(minutos: number) {
   if (minutos === 0) return "Todavía nada";
   if (dias < 1) return "Menos de un día entero";
   return `≈ ${dias.toLocaleString("es-AR", { maximumFractionDigits: 1 })} ${dias < 1.05 ? "día entero" : "días enteros"}`;
+}
+
+function duracionPeli(minutos: number) {
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+/** "6 días", "3 semanas", "7 meses". */
+function lapso(dias: number) {
+  if (dias === 1) return "1 día";
+  if (dias < 21) return `${dias} días`;
+  if (dias < 60) return `${Math.round(dias / 7)} semanas`;
+  const meses = Math.round(dias / 30);
+  return meses < 24 ? `${meses} meses` : `${(dias / 365).toLocaleString("es-AR", { maximumFractionDigits: 1 })} años`;
+}
+
+function FilaRecord({ etiqueta, r, detalle }: { etiqueta: string; r: MarcaRecord; detalle: string }) {
+  return (
+    <li>
+      <Link href={hrefTitulo(r.media, r.id)} className="record">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {r.poster ? <img src={tamano(r.poster, "w92") ?? ""} alt="" loading="lazy" /> : <span className="record-sin" />}
+        <span className="record-texto">
+          <span className="tile-label">{etiqueta}</span>
+          <span className="record-titulo">{r.titulo}</span>
+          <span className="record-detalle">{detalle}</span>
+        </span>
+      </Link>
+    </li>
+  );
 }
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -135,6 +166,49 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
               )}
             </div>
           </div>
+        </section>
+
+        <section className="stats-bloque">
+          <h2 className="seccion-h">Récords</h2>
+          {Object.values(s.records).every((r) => r == null) ? (
+            <p className="nota-chica">
+              {periodo
+                ? `No terminaste nada en ${periodo} todavía.`
+                : "Cuando termines series o películas, vas a ver tus récords acá."}
+            </p>
+          ) : (
+            <ul className="records">
+              {s.records.rapida && (
+                <FilaRecord
+                  etiqueta="La que terminaste más rápido"
+                  r={s.records.rapida}
+                  detalle={`${s.records.rapida.capitulos} capítulos en ${lapso(s.records.rapida.dias)}`}
+                />
+              )}
+              {s.records.larga && (
+                <FilaRecord
+                  etiqueta="La más larga"
+                  r={s.records.larga}
+                  detalle={`${s.records.larga.capitulos} capítulos · ${horas(s.records.larga.minutos)} h`}
+                />
+              )}
+              {s.records.lenta && (
+                <FilaRecord
+                  etiqueta="La que más te duró"
+                  r={s.records.lenta}
+                  detalle={`${lapso(s.records.lenta.dias)} de principio a fin`}
+                />
+              )}
+              {s.records.peli && (
+                <FilaRecord etiqueta="La película más larga" r={s.records.peli} detalle={duracionPeli(s.records.peli.minutos)} />
+              )}
+            </ul>
+          )}
+          {!s.records.rapida && s.records.larga && (
+            <p className="nota-chica">
+              La más rápida aparece cuando termines una serie marcando capítulos en al menos 3 días distintos.
+            </p>
+          )}
         </section>
 
         <section className="stats-bloque">
