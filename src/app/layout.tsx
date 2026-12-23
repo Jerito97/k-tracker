@@ -26,8 +26,8 @@ export const metadata: Metadata = {
   applicationName: "Ramyeon",
   appleWebApp: { capable: true, title: "Ramyeon", statusBarStyle: "default" },
   icons: {
-    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+    icon: [{ url: "/icons/ramyeon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/ramyeon-apple-180.png", sizes: "180x180" }],
   },
   formatDetection: { telephone: false },
 };
