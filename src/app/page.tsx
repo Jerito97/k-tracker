@@ -3,7 +3,8 @@ import { explorar, getGeneros, getProveedores } from "@/lib/tmdb";
 import { Suspense } from "react";
 import { getEstados } from "@/lib/biblioteca";
 import { idsSeguidos, mapaDeSeguidos } from "@/lib/actores";
-import { Destacados } from "@/components/Destacados";
+import { FilaActores, FilaParaVos, FilaVuelven } from "@/components/Destacados";
+import { Portada, PortadaCargando } from "@/components/Portada";
 import { leerFiltros } from "@/lib/filtros";
 import { hoy } from "@/lib/fechas";
 
@@ -36,11 +37,16 @@ export default async function Inicio({
       iniciales={filtros}
       opciones={opciones}
       primera={primera}
-      destacados={
-        <Suspense fallback={null}>
-          <Destacados />
+      portada={
+        <Suspense fallback={<PortadaCargando />}>
+          <Portada respaldo={primera?.items ?? []} />
         </Suspense>
       }
+      filas={[FilaVuelven, FilaParaVos, FilaActores].map((Fila, i) => (
+        <Suspense key={i} fallback={null}>
+          <Fila />
+        </Suspense>
+      ))}
     />
   );
 }

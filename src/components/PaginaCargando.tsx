@@ -1,17 +1,44 @@
-import { PaginaMarca } from "@/components/PaginaMarca";
-/** Pantalla instantánea mientras el servidor arma la página (Explorar, Mi lista, Estadísticas). */
-export function PaginaCargando({ titulo, sub, marca = true }: { titulo: string; sub: string; marca?: boolean }) {
+import { PaginaMarca } from "./PaginaMarca";
+import { PortadaCargando } from "./Portada";
+
+const huecos = (n: number, clase: string) => Array.from({ length: n }, (_, i) => <div key={i} className={`esqueleto ${clase}`} />);
+
+/* Pantallas instantáneas mientras el servidor arma cada página, con la misma forma que la de verdad. */
+
+export function ExplorarCargando() {
+  return (
+    <div aria-busy="true">
+      <header className="explorar-header">
+        <h1 className="marca-nombre">Ramyeon</h1>
+      </header>
+      <PortadaCargando />
+      <main className="grilla grilla-cargando">{huecos(4, "esqueleto-poster")}</main>
+    </div>
+  );
+}
+
+export function ListaCargando() {
   return (
     <div aria-busy="true">
       <header className="pagina-header">
-        {marca && <PaginaMarca />}
-        <h1 className="pagina-titulo">{titulo}</h1>
-        <p className="pagina-sub">{sub}</p>
+        <PaginaMarca />
+        <h1 className="pagina-titulo">Mi lista</h1>
       </header>
-      <main className="grilla">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="poster-esqueleto" />
-        ))}
+      <div className="esqueleto esqueleto-principal" />
+      <div className="filas">{huecos(3, "esqueleto-fila")}</div>
+    </div>
+  );
+}
+
+export function StatsCargando() {
+  return (
+    <div aria-busy="true">
+      <header className="stats-header">
+        <h1 className="stats-h">Estadísticas</h1>
+      </header>
+      <main className="stats">
+        <div className="esqueleto esqueleto-numero" />
+        <div className="esqueleto esqueleto-grafico" />
       </main>
     </div>
   );

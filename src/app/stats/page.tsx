@@ -1,9 +1,8 @@
-import { PaginaMarca } from "@/components/PaginaMarca";
 import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
 import { getStats, type MarcaRecord } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
-import { IconoCalendario, IconoClaqueta, IconoEstrella, IconoPlay, IconoReloj, SkylineSeul } from "@/components/Iconos";
+import { SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
 import { GraficoMeses } from "@/components/GraficoMeses";
 import { decimal } from "@/lib/fechas";
@@ -16,12 +15,13 @@ function horas(minutos: number) {
   return h >= 10 ? Math.round(h).toLocaleString("es-AR") : h.toLocaleString("es-AR", { maximumFractionDigits: 1 });
 }
 
-/** Las horas vistas pasadas a días de 24 h: "≈ 2,5 días enteros". */
+/** Las horas vistas pasadas a días de 24 h: "unos 17 días enteros". */
 function diasEnteros(minutos: number) {
   const dias = minutos / 60 / 24;
-  if (minutos === 0) return "Todavía nada";
-  if (dias < 1) return "Menos de un día entero";
-  return `≈ ${dias.toLocaleString("es-AR", { maximumFractionDigits: 1 })} ${dias < 1.05 ? "día entero" : "días enteros"}`;
+  if (minutos === 0) return "Todavía no marcaste nada";
+  if (dias < 1) return "de k-dramas y películas";
+  const n = dias < 10 ? dias.toLocaleString("es-AR", { maximumFractionDigits: 1 }) : String(Math.round(dias));
+  return `de k-dramas y películas, unos ${n} días enteros`;
 }
 
 function duracionPeli(minutos: number) {
@@ -39,26 +39,20 @@ function lapso(dias: number) {
   return meses < 24 ? `${meses} meses` : `${(dias / 365).toLocaleString("es-AR", { maximumFractionDigits: 1 })} años`;
 }
 
-function FilaRecord({ etiqueta, r, detalle }: { etiqueta: string; r: MarcaRecord; detalle: string }) {
+function Record({ etiqueta, r, detalle }: { etiqueta: string; r: MarcaRecord; detalle: string }) {
   return (
     <li>
       <Link href={hrefTitulo(r.media, r.id)} className="record">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {r.poster ? <img src={tamano(r.poster, "w92") ?? ""} alt="" loading="lazy" /> : <span className="record-sin" />}
-        <span className="record-texto">
-          <span className="tile-label">{etiqueta}</span>
-          <span className="record-titulo">{r.titulo}</span>
-          <span className="record-detalle">{detalle}</span>
+        <span className="record-poster">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {r.poster && <img src={tamano(r.poster, "w342") ?? ""} alt="" loading="lazy" />}
         </span>
+        <strong>{etiqueta}</strong>
+        <span className="record-titulo">{r.titulo}</span>
+        <span>{detalle}</span>
       </Link>
     </li>
   );
-}
-
-const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-
-function nombreMes(yyyymm: string) {
-  return MESES[Number(yyyymm.slice(5, 7)) - 1] ?? yyyymm;
 }
 
 export default async function Estadisticas({ searchParams }: { searchParams: { periodo?: string } }) {
@@ -70,103 +64,54 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
 
   return (
     <>
-      <header className="pagina-header con-skyline">
-        <SkylineSeul className="skyline" />
-        <PaginaMarca />
-        <h1 className="pagina-titulo">Mis estadísticas</h1>
-        <div className="pagina-fila">
-          <p className="pagina-sub">{periodo ? `Mi ${periodo} de k-dramas y películas` : "Mis k-dramas y películas"}</p>
-          <SelectorPeriodo anios={anios} actual={periodo} />
-        </div>
+      <header className="stats-header">
+        <h1 className="stats-h">Estadísticas</h1>
+        <SelectorPeriodo anios={anios} actual={periodo} />
       </header>
 
       <main className="stats">
-        <section className="tiles">
-          <div className="tile">
-            <IconoClaqueta className="tile-icono" />
-            <div>
-              <span className="tile-label">Títulos vistos</span>
-              <span className="tile-valor">{s.vistas.total}</span>
-              <span className="tile-sub">
-                {s.vistas.series} {s.vistas.series === 1 ? "serie" : "series"} · {s.vistas.pelis}{" "}
-                {s.vistas.pelis === 1 ? "peli" : "pelis"}
-              </span>
-            </div>
-          </div>
-          <div className="tile">
-            <IconoReloj className="tile-icono" />
-            <div>
-              <span className="tile-label">Horas vistas</span>
-              <span className="tile-valor">
-                {horas(s.minutos)} <small>h</small>
-              </span>
-              <span className="tile-sub">{diasEnteros(s.minutos)}</span>
-            </div>
-          </div>
+        <section className="stats-horas">
+          <SkylineSeul className="skyline" />
+          <p className="stats-numero">{horas(s.minutos)}</p>
+          <p className="stats-frase">
+            {s.minutos === 60 ? "hora" : "horas"} {diasEnteros(s.minutos)}
+          </p>
         </section>
 
-        <section className="promedios">
-          <div>
-            <span className="tile-label">Mi promedio</span>
-            <span className="promedio-num">
-              <IconoEstrella className="estrella" />
-              {s.promedio.mio != null ? decimal(s.promedio.mio) : "—"}
-              <small>/10</small>
-            </span>
-          </div>
-          <div className="promedios-sep" />
-          <div>
-            <span className="tile-label">Promedio TMDB</span>
-            <span className="promedio-num">
-              <IconoEstrella className="estrella" />
-              {s.promedio.tmdb != null ? decimal(s.promedio.tmdb) : "—"}
-              <small>/10</small>
-            </span>
-          </div>
-        </section>
-        {s.promedio.cantidad > 0 ? (
-          <p className="promedios-texto">
-            {diff == null || Math.abs(diff) < 0.3
-              ? "Coincidís bastante con TMDB"
-              : diff > 0
-                ? `Tus notas son ${decimal(diff)} puntos más altas que las de TMDB`
-                : `Tus notas son ${decimal(Math.abs(diff))} puntos más bajas que las de TMDB`}{" "}
-            · {s.promedio.cantidad} {s.promedio.cantidad === 1 ? "título" : "títulos"} con nota
-          </p>
+        {s.porMes.some((m) => m.minutos > 0 || m.titulos > 0) ? (
+          <GraficoMeses key={periodo ?? "todo"} meses={s.porMes} ultimos12={!periodo} />
         ) : (
-          <p className="promedios-texto">Cuando le pongas nota a algo, acá vas a ver cómo te comparás con TMDB.</p>
+          <p className="nota-chica">
+            {periodo
+              ? `No hay nada marcado en ${periodo}.`
+              : "Cuando marques capítulos o termines algo, vas a ver acá cuánto miraste cada mes."}
+          </p>
         )}
 
-        <section className="tiles tiles-segunda">
-          <div className="tile">
-            <IconoPlay className="tile-icono" />
-            <div>
-              <span className="tile-label">Capítulos</span>
-              <span className="tile-valor">{s.capitulos.toLocaleString("es-AR")}</span>
-              <span className="tile-sub">
-                {s.seriesConCapitulos > 0
-                  ? `de ${s.seriesConCapitulos} ${s.seriesConCapitulos === 1 ? "serie" : "series"}`
-                  : "Todavía ninguno"}
-              </span>
-            </div>
+        <dl className="cifras">
+          <div>
+            <dd>{s.vistas.total}</dd>
+            <dt>
+              {s.vistas.series} {s.vistas.series === 1 ? "serie" : "series"} y {s.vistas.pelis}{" "}
+              {s.vistas.pelis === 1 ? "peli" : "pelis"}
+            </dt>
           </div>
-          <div className="tile">
-            <IconoCalendario className="tile-icono" />
-            <div>
-              <span className="tile-label">Mes récord</span>
-              {s.mesRecord ? (
-                <>
-                  <span className="tile-valor tile-valor-texto">{nombreMes(s.mesRecord.mes)}</span>
-                  <span className="tile-sub">
-                    {horas(s.mesRecord.minutos)} h · {s.mesRecord.mes.slice(0, 4)}
-                  </span>
-                </>
-              ) : (
-                <span className="tile-sub">Todavía sin datos</span>
-              )}
-            </div>
+          <div>
+            <dd>{s.capitulos.toLocaleString("es-AR")}</dd>
+            <dt>{s.capitulos === 1 ? "capítulo" : "capítulos"}</dt>
           </div>
-        </section>
+          <div>
+            <dd>{s.promedio.mio != null ? decimal(s.promedio.mio) : "—"}</dd>
+            <dt>mi promedio</dt>
+          </div>
+        </dl>
+        <p className="nota-chica">
+          {s.promedio.cantidad === 0
+            ? "Cuando le pongas nota a algo, acá vas a ver cómo te comparás con TMDB."
+            : diff == null || Math.abs(diff) < 0.3
+              ? `Coincidís bastante con TMDB, que les pone ${s.promedio.tmdb != null ? decimal(s.promedio.tmdb) : "—"}.`
+              : `Ponés ${decimal(Math.abs(diff))} ${diff > 0 ? "más" : "menos"} que TMDB, que les da ${decimal(s.promedio.tmdb!)} a esos mismos títulos.`}
+        </p>
 
         <section className="stats-bloque">
           <h2 className="seccion-h">Récords</h2>
@@ -179,28 +124,28 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
           ) : (
             <ul className="records">
               {s.records.rapida && (
-                <FilaRecord
-                  etiqueta="La que terminaste más rápido"
+                <Record
+                  etiqueta="La más rápida"
                   r={s.records.rapida}
                   detalle={`${s.records.rapida.capitulos} capítulos en ${lapso(s.records.rapida.dias)}`}
                 />
               )}
               {s.records.larga && (
-                <FilaRecord
+                <Record
                   etiqueta="La más larga"
                   r={s.records.larga}
                   detalle={`${s.records.larga.capitulos} capítulos · ${horas(s.records.larga.minutos)} h`}
                 />
               )}
               {s.records.lenta && (
-                <FilaRecord
+                <Record
                   etiqueta="La que más te duró"
                   r={s.records.lenta}
                   detalle={`${lapso(s.records.lenta.dias)} de principio a fin`}
                 />
               )}
               {s.records.peli && (
-                <FilaRecord etiqueta="La película más larga" r={s.records.peli} detalle={duracionPeli(s.records.peli.minutos)} />
+                <Record etiqueta="La peli más larga" r={s.records.peli} detalle={duracionPeli(s.records.peli.minutos)} />
               )}
             </ul>
           )}
@@ -212,7 +157,7 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
         </section>
 
         <section className="stats-bloque">
-          <h2 className="seccion-h">Mis géneros favoritos</h2>
+          <h2 className="seccion-h">Géneros</h2>
           {s.generos.length === 0 ? (
             <p className="nota-chica">Todavía no hay títulos vistos{periodo ? ` en ${periodo}` : " o en curso"}.</p>
           ) : (
@@ -259,19 +204,6 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
                 </li>
               ))}
             </ol>
-          )}
-        </section>
-
-        <section className="stats-bloque">
-          <h2 className="seccion-h">Mes a mes</h2>
-          {s.porMes.every((m) => m.minutos === 0 && m.titulos === 0) ? (
-            <p className="nota-chica">
-              {periodo
-                ? `No hay nada marcado en ${periodo}.`
-                : "Cuando marques capítulos o termines algo, vas a ver acá cuánto miraste cada mes."}
-            </p>
-          ) : (
-            <GraficoMeses key={periodo ?? "todo"} meses={s.porMes} ultimos12={!periodo} />
           )}
         </section>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { IconoCaret, IconoCheck, IconoX } from "./Iconos";
+import { IconoCaret, IconoCheck, IconoChispa, IconoX } from "./Iconos";
 import { CAPITULOS, PUNTAJES, TIPOS, type EstadoFiltros } from "@/lib/filtros";
 import type { Proveedor } from "@/lib/types";
 
@@ -67,6 +67,19 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
         </div>
 
         <div className="hoja-filas">
+          {filtros.modo !== "imprescindibles" && (
+            <label className="hoja-fila">
+              <span className="hoja-label hoja-prometen">
+                <IconoChispa /> Solo las que prometen
+              </span>
+              <input
+                type="checkbox"
+                className="hoja-switch"
+                checked={!!filtros.prometen}
+                onChange={(e) => cambiar({ prometen: e.target.checked })}
+              />
+            </label>
+          )}
           <Fila
             label="Género"
             valor={filtros.genero ?? ""}
@@ -106,17 +119,6 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
               onChange={(v) => cambiar({ capitulos: (v || undefined) as EstadoFiltros["capitulos"] })}
             />
           )}
-          {filtros.modo !== "imprescindibles" && (
-            <label className="hoja-fila">
-              <span className="hoja-label">Solo las que prometen</span>
-              <input
-                type="checkbox"
-                className="hoja-switch"
-                checked={!!filtros.prometen}
-                onChange={(e) => cambiar({ prometen: e.target.checked })}
-              />
-            </label>
-          )}
           <label className="hoja-fila">
             <span className="hoja-label">Ocultar lo que ya vi</span>
             <input
@@ -130,7 +132,7 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
 
         <div className="hoja-pie">
           <button
-            className="boton boton-secundario"
+            className="boton boton-suave"
             disabled={!hayAlgo}
             onClick={() =>
               cambiar({
@@ -148,7 +150,7 @@ export function HojaFiltros({ filtros, generos, proveedores, anios, cambiar, cer
             Limpiar
           </button>
           <button className="boton" onClick={cerrar}>
-            <IconoCheck className="boton-icono-svg" /> Listo
+            <IconoCheck className="boton-svg" /> Listo
           </button>
         </div>
       </div>

@@ -43,7 +43,6 @@ export function BottomNav() {
               {aviso && <span className="bottom-nav-aviso" aria-hidden="true" />}
             </span>
             <span className="bottom-nav-label">{label}</span>
-            <span className="bottom-nav-punto" aria-hidden="true" />
           </Link>
         );
       })}

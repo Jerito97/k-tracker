@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { PosterCard } from "./PosterCard";
-import { IconoBowl, IconoBuscar, IconoChispa, IconoFiltros, IconoX, RamaCerezo } from "./Iconos";
+import { IconoBuscar, IconoFiltros, IconoX } from "./Iconos";
 import { HojaFiltros } from "./HojaFiltros";
-import { Desplegable } from "./Desplegable";
 import type { Proveedor, TituloResumen } from "@/lib/types";
-import { MODOS, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
+import { CAPITULOS, MODOS, TIPOS, escribirFiltros, type EstadoFiltros, type Modo } from "@/lib/filtros";
 
 export interface OpcionesFiltros {
   generos: string[];
@@ -20,8 +19,10 @@ interface Props {
   opciones: OpcionesFiltros;
   /** Primera página ya cargada en el servidor (para los filtros iniciales). */
   primera?: PaginaExplorar | null;
-  /** "Para vos" y "De tus actores" (vienen del servidor, por streaming). */
-  destacados?: React.ReactNode;
+  /** El título grande de arriba (viene del servidor, por streaming). */
+  portada?: React.ReactNode;
+  /** Vuelven, Para vos y De tus actores: van intercaladas en la grilla. */
+  filas?: React.ReactNode[];
 }
 
 export interface PaginaExplorar {
@@ -31,6 +32,8 @@ export interface PaginaExplorar {
 }
 
 const CACHE = "ilgi:explorar:";
+/** Cada cuántos títulos entra una fila (múltiplo de 2 y de 3 columnas: nunca deja huecos). */
+const CADA = 6;
 
 function lineaPara(modo: Modo, t: TituloResumen): string {
   if (!t.fecha) return "";
@@ -45,7 +48,7 @@ function lineaPara(modo: Modo, t: TituloResumen): string {
   return anio(t.fecha);
 }
 
-export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
+export function Explorar({ iniciales, opciones, primera, portada, filas = [] }: Props) {
   const [filtros, setFiltros] = useState<EstadoFiltros>(iniciales);
   const [datos, setDatos] = useState<PaginaExplorar>(primera ?? { items: [], page: 0, hayMas: true });
   const [cargando, setCargando] = useState(false);
@@ -67,6 +70,8 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   // Última posición de scroll mientras estoy en Explorar. No leo window.scrollY al
   // salir porque para entonces la ficha nueva ya llevó la página arriba de todo.
   const ultimoScroll = useRef(0);
+  // La tarjeta que estaba a la vista: sirve para volver justo ahí aunque las filas lleguen después.
+  const ultimaAncla = useRef<Ancla | null>(null);
 
   const cargar = useCallback(
     async (page: number, base: TituloResumen[]) => {
@@ -101,10 +106,15 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
     const guardado = sessionStorage.getItem(CACHE + qs);
     if (guardado) {
       try {
-        const { datos: d, scroll } = JSON.parse(guardado) as { datos: PaginaExplorar; scroll: number };
+        const { datos: d, scroll, ancla } = JSON.parse(guardado) as {
+          datos: PaginaExplorar;
+          scroll: number;
+          ancla?: Ancla | null;
+        };
         setDatos(d);
         ultimoScroll.current = scroll;
-        restaurarScroll(scroll);
+        ultimaAncla.current = ancla ?? null;
+        const soltar = restaurarScroll(scroll, ancla ?? null);
         // Los estados (Viendo, Vista…) pueden haber cambiado en la ficha: los refresco.
         fetch("/api/estados")
           .then((r) => (r.ok ? r.json() : null))
@@ -117,7 +127,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
             });
           })
           .catch(() => {});
-        return;
+        return soltar;
       } catch {
         /* sigue y recarga */
       }
@@ -138,7 +148,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
     if (datos.page === 0) return;
     const guardar = () => {
       try {
-        sessionStorage.setItem(CACHE + qs, JSON.stringify({ datos, scroll: ultimoScroll.current }));
+        sessionStorage.setItem(CACHE + qs, JSON.stringify({ datos, scroll: ultimoScroll.current, ancla: ultimaAncla.current }));
       } catch {
         /* sin espacio: no importa */
       }
@@ -149,6 +159,7 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
     const onScroll = () => {
       if (window.location.pathname !== "/") return; // ya me fui a otra pantalla
       ultimoScroll.current = window.scrollY;
+      ultimaAncla.current = tarjetaALaVista();
       window.clearTimeout(timer);
       timer = window.setTimeout(guardar, 150);
     };
@@ -214,27 +225,18 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   const lista = resultados ?? datos.items;
   const soloPelis = filtros.tipo === "movie";
   const anios = Array.from({ length: opciones.anioMax - 1989 }, (_, i) => opciones.anioMax - i);
-  // Los que viven solo en la hoja (Tipo y Género están a la vista).
-  const extras = [filtros.anio, filtros.proveedor, filtros.puntajeMin, filtros.capitulos, filtros.ocultarVistas].filter(
-    Boolean,
-  ).length;
-
+  const activos = filtrosActivos(filtros, opciones.proveedores);
+  const conPortada = !buscadorAbierto && !resultados;
 
   return (
     <>
       <header className="explorar-header">
-        <RamaCerezo className="rama" />
-        <div className="marca">
-          <div className="marca-linea">
-            <h1 className="marca-nombre">Ramyeon</h1>
-            <IconoBowl className="marca-bowl" />
-          </div>
-          <p className="marca-sub">Mi tracker de k-dramas y películas</p>
-        </div>
+        <h1 className="marca-nombre">Ramyeon</h1>
         <button
-          className="boton-icono buscar-toggle"
+          className="boton-icono"
           aria-label={buscadorAbierto ? "Cerrar búsqueda" : "Buscar"}
           onClick={() => {
+            if (!buscadorAbierto) window.scrollTo(0, 0);
             setBuscadorAbierto((v) => !v);
             setBusqueda("");
           }}
@@ -258,61 +260,43 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
         </label>
       )}
 
-      {!resultados && destacados}
+      {conPortada && portada}
 
       <div ref={anclaFiltros} aria-hidden="true" />
       {!resultados && (
         <div className="filtros-barra">
-          <div className="modos" role="tablist">
-            {MODOS.map((m) => (
-              <button
-                key={m.valor}
-                role="tab"
-                aria-selected={filtros.modo === m.valor}
-                className={`modo${filtros.modo === m.valor ? " on" : ""}`}
-                onClick={() => cambiar({ modo: m.valor })}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <div className="filtros-fila filtros-basicos">
-            <Desplegable
-              label="Tipo"
-              valor={filtros.tipo === "todo" ? "" : filtros.tipo}
-              texto={filtros.tipo === "todo" ? null : TIPOS.find((t) => t.valor === filtros.tipo)?.label}
-              opciones={TIPOS.filter((t) => t.valor !== "todo").map((t) => ({ valor: t.valor, label: t.label }))}
-              todos="Series y películas"
-              onChange={(v) =>
-                cambiar({ tipo: (v || "todo") as EstadoFiltros["tipo"], ...(v === "movie" ? { capitulos: undefined } : {}) })
-              }
-            />
-            <Desplegable
-              label="Género"
-              valor={filtros.genero ?? ""}
-              opciones={opciones.generos.map((g) => ({ valor: g, label: g }))}
-              todos="Todos los géneros"
-              onChange={(v) => cambiar({ genero: v || undefined })}
-            />
-            {filtros.modo !== "imprescindibles" && (
-              <button
-                className={`pill-toggle${filtros.prometen ? " on" : ""}`}
-                aria-pressed={!!filtros.prometen}
-                onClick={() => cambiar({ prometen: !filtros.prometen })}
-              >
-                <IconoChispa />
-                Prometen
-              </button>
-            )}
+          <div className="modos-fila">
+            <div className="modos" role="tablist">
+              {MODOS.map((m) => (
+                <button
+                  key={m.valor}
+                  role="tab"
+                  aria-selected={filtros.modo === m.valor}
+                  className={`modo${filtros.modo === m.valor ? " on" : ""}`}
+                  onClick={() => cambiar({ modo: m.valor })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
             <button
-              className={`boton-filtros${extras > 0 ? " on" : ""}`}
-              aria-label={extras > 0 ? `Más filtros (${extras} activos)` : "Más filtros"}
+              className={`boton-filtros${activos.length > 0 ? " on" : ""}`}
+              aria-label={activos.length > 0 ? `Filtros (${activos.length} activos)` : "Filtros"}
               onClick={() => setHojaAbierta(true)}
             >
               <IconoFiltros />
-              {extras > 0 && <span className="boton-filtros-n">{extras}</span>}
             </button>
           </div>
+          {activos.length > 0 && (
+            <div className="activos">
+              {activos.map((f) => (
+                <button key={f.label} className="activo" onClick={() => cambiar(f.quitar)} aria-label={`Quitar ${f.label}`}>
+                  {f.label}
+                  <IconoX />
+                </button>
+              ))}
+            </div>
+          )}
           {filtros.modo === "emision" && soloPelis && (
             <p className="nota-chica">Para películas: estrenadas en las últimas semanas.</p>
           )}
@@ -327,21 +311,25 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
 
       <main className="grilla">
         {lista.map((t, i) => (
-          <PosterCard
-            key={`${t.media}:${t.id}`}
-            media={t.media}
-            id={t.id}
-            titulo={t.titulo}
-            tituloOriginal={t.tituloOriginal}
-            poster={t.poster}
-            puntaje={t.puntaje}
-            estado={t.estado}
-            linea={resultados ? anio(t.fecha) : lineaPara(filtros.modo, t)}
-            insignia={t.actor ? `★ ${t.actor}` : null}
-            motivo={resultados ? null : t.motivo}
-            prioridad={i < 4}
-          />
+          <Fragment key={`${t.media}:${t.id}`}>
+            <PosterCard
+              media={t.media}
+              id={t.id}
+              titulo={t.titulo}
+              tituloOriginal={t.tituloOriginal}
+              poster={t.poster}
+              puntaje={t.puntaje}
+              estado={t.estado}
+              linea={resultados ? anio(t.fecha) : lineaPara(filtros.modo, t)}
+              insignia={t.actor && (resultados || !t.motivo) ? `Con ${t.actor}` : null}
+              motivo={resultados ? null : t.motivo}
+              prioridad={i < 4}
+            />
+            {!resultados && (i + 1) % CADA === 0 && filas[(i + 1) / CADA - 1]}
+          </Fragment>
         ))}
+        {/* Si hay pocos resultados, las filas que no entraron van al final. */}
+        {!resultados && !datos.hayMas && filas.slice(Math.floor(lista.length / CADA))}
         {(cargando || buscando) &&
           lista.length === 0 &&
           Array.from({ length: 6 }, (_, i) => <div key={i} className="poster-esqueleto" />)}
@@ -382,15 +370,56 @@ export function Explorar({ iniciales, opciones, primera, destacados }: Props) {
   );
 }
 
+/** Los filtros puestos, para mostrarlos (y sacarlos) de a uno. */
+function filtrosActivos(f: EstadoFiltros, proveedores: Proveedor[]) {
+  const out: { label: string; quitar: Partial<EstadoFiltros> }[] = [];
+  const si = (label: string | false | undefined, quitar: Partial<EstadoFiltros>) => label && out.push({ label, quitar });
+  si(f.modo !== "imprescindibles" && f.prometen && "Prometen", { prometen: false });
+  si(f.tipo !== "todo" && TIPOS.find((t) => t.valor === f.tipo)?.label, { tipo: "todo" });
+  si(f.genero, { genero: undefined });
+  si(!!f.anio && String(f.anio), { anio: undefined });
+  si(!!f.proveedor && (proveedores.find((p) => p.id === f.proveedor)?.nombre ?? "Plataforma"), { proveedor: undefined });
+  si(!!f.puntajeMin && `★ ${f.puntajeMin} o más`, { puntajeMin: undefined });
+  si(f.capitulos && `${CAPITULOS.find((c) => c.valor === f.capitulos)?.label} caps.`, { capitulos: undefined });
+  si(f.ocultarVistas && "Sin las vistas", { ocultarVistas: false });
+  return out;
+}
+
+interface Ancla {
+  href: string;
+  /** Distancia de la tarjeta al borde de arriba de la pantalla. */
+  y: number;
+}
+
+/** La tarjeta de la grilla (no de las filas) que está en el medio de la pantalla. */
+function tarjetaALaVista(): Ancla | null {
+  const el = document
+    .elementFromPoint(window.innerWidth / 4, window.innerHeight / 2)
+    ?.closest<HTMLAnchorElement>(".grilla > .poster-card");
+  return el ? { href: el.getAttribute("href") ?? "", y: el.getBoundingClientRect().top } : null;
+}
+
 /**
- * Vuelve a la posición guardada. Reintenta unos cuadros porque la grilla
- * restaurada puede tardar en tener la altura suficiente.
+ * Vuelve a la posición guardada. Durante un par de segundos corrige lo que se
+ * corra la página (la portada y las filas llegan después), salvo que yo la toque.
  */
-function restaurarScroll(y: number) {
-  let intentos = 0;
+function restaurarScroll(y: number, ancla: Ancla | null) {
+  let vivo = true;
+  const fin = performance.now() + 2500;
+  const gestos = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
+  const soltar = () => {
+    vivo = false;
+    gestos.forEach((g) => window.removeEventListener(g, soltar));
+  };
+  gestos.forEach((g) => window.addEventListener(g, soltar, { passive: true }));
   const paso = () => {
-    window.scrollTo(0, y);
-    if (Math.abs(window.scrollY - y) > 2 && ++intentos < 40) requestAnimationFrame(paso);
+    if (!vivo) return;
+    const el = ancla && document.querySelector(`.grilla > .poster-card[href="${CSS.escape(ancla.href)}"]`);
+    const destino = el ? window.scrollY + el.getBoundingClientRect().top - ancla.y : y;
+    if (Math.abs(window.scrollY - destino) > 2) window.scrollTo(0, destino);
+    if (performance.now() < fin) requestAnimationFrame(paso);
+    else soltar();
   };
   requestAnimationFrame(paso);
+  return soltar;
 }

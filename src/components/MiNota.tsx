@@ -55,7 +55,7 @@ export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, en
   const cambiosSinGuardar = resena !== guardada;
 
   return (
-    <section className="ficha-seccion">
+    <section className="ficha-seccion" id="mi-nota">
       <h2 className="seccion-h">Mi nota y reseña</h2>
       <div className="nota-selector" role="radiogroup" aria-label="Mi nota del 1 al 10">
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (

@@ -43,6 +43,11 @@ export const IconoX = (p: P) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
+export const IconoMas = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 export const IconoBuscar = (p: P) => (
   <svg {...base} {...p}>
     <circle cx="11" cy="11" r="6.5" />

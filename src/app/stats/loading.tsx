@@ -1,5 +1,1 @@
-import { PaginaCargando } from "@/components/PaginaCargando";
-
-export default function Cargando() {
-  return <PaginaCargando titulo="Mis estadísticas" sub="Mis k-dramas y películas" />;
-}
+export { StatsCargando as default } from "@/components/PaginaCargando";
