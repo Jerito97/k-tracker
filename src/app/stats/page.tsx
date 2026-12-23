@@ -1,8 +1,9 @@
+import { pedirUsuario } from "@/lib/usuario";
 import Link from "next/link";
 import { tamano } from "@/lib/imagenes";
 import { getStats, type MarcaRecord } from "@/lib/biblioteca";
 import { hrefTitulo } from "@/components/PosterCard";
-import { SkylineSeul } from "@/components/Iconos";
+import { IconoPersona, SkylineSeul } from "@/components/Iconos";
 import { SelectorPeriodo } from "@/components/SelectorPeriodo";
 import { GraficoMeses } from "@/components/GraficoMeses";
 import { decimal } from "@/lib/fechas";
@@ -18,7 +19,7 @@ function horas(minutos: number) {
 /** Las horas vistas pasadas a días de 24 h: "unos 17 días enteros". */
 function diasEnteros(minutos: number) {
   const dias = minutos / 60 / 24;
-  if (minutos === 0) return "Todavía no marcaste nada";
+  if (minutos === 0) return "por ahora: todavía no marcaste nada";
   if (dias < 1) return "de k-dramas y películas";
   const n = dias < 10 ? dias.toLocaleString("es-AR", { maximumFractionDigits: 1 }) : String(Math.round(dias));
   return `de k-dramas y películas, unos ${n} días enteros`;
@@ -56,6 +57,7 @@ function Record({ etiqueta, r, detalle }: { etiqueta: string; r: MarcaRecord; de
 }
 
 export default async function Estadisticas({ searchParams }: { searchParams: { periodo?: string } }) {
+  await pedirUsuario("/stats");
   const pedido = Number(searchParams.periodo);
   const periodo = Number.isInteger(pedido) && pedido > 1900 ? pedido : null;
   const s = await getStats(periodo ?? undefined);
@@ -67,6 +69,9 @@ export default async function Estadisticas({ searchParams }: { searchParams: { p
       <header className="stats-header">
         <h1 className="stats-h">Estadísticas</h1>
         <SelectorPeriodo anios={anios} actual={periodo} />
+        <Link href="/cuenta" className="boton-icono" aria-label="Mi cuenta">
+          <IconoPersona />
+        </Link>
       </header>
 
       <main className="stats">

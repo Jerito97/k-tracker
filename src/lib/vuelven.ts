@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { mio } from "./mio";
 import { getDetalle } from "./tmdb";
 import { diaArgentina, fechaCorta, hoy } from "./fechas";
 import type { TituloResumen } from "./types";
@@ -33,7 +33,7 @@ async function enLotes<T, R>(items: T[], tamano: number, fn: (t: T) => Promise<R
  * después del día en que la terminé (o que todavía no tenga fecha).
  */
 export async function getVuelven(): Promise<Map<number, Vuelta & { serie: TituloResumen }>> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   type Fila = {
     tmdb_id: number;
     titulo: string;
@@ -44,8 +44,8 @@ export async function getVuelven(): Promise<Map<number, Vuelta & { serie: Titulo
   };
   const series = await sql<Fila[]>`
     select t.tmdb_id, t.titulo, t.titulo_original, t.poster, t.terminado_en,
-      (select max(temporada) from episodios_vistos e where e.tv_id = t.tmdb_id) as max_temporada
-    from titulos t where t.media = 'tv' and t.estado = 'vista'`;
+      (select max(temporada) from ${mis.episodios_vistos("e")} where e.tv_id = t.tmdb_id) as max_temporada
+    from ${mis.titulos("t")} where t.media = 'tv' and t.estado = 'vista'`;
 
   const out = new Map<number, Vuelta & { serie: TituloResumen }>();
   await enLotes(series, 8, async (s) => {

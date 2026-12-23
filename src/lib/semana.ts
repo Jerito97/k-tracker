@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { mio } from "./mio";
 import { getDetalle, getTemporada } from "./tmdb";
 import { hoy, sumarDias } from "./fechas";
 
@@ -25,10 +25,10 @@ export interface DiaSemana {
  * Usa la ficha y las temporadas de TMDB (en caché), así que es barato.
  */
 export async function getSemana(soloViendo = false): Promise<DiaSemana[]> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const estados = soloViendo ? ["viendo"] : ["viendo", "para_ver"];
   const series = await sql<{ tmdb_id: number; titulo: string; titulo_original: string | null; poster: string | null }[]>`
-    select tmdb_id, titulo, titulo_original, poster from titulos
+    select tmdb_id, titulo, titulo_original, poster from ${mis.titulos()}
     where media = 'tv' and estado = any(${sql.array(estados)}::text[])`;
   if (series.length === 0) return [];
 
@@ -37,7 +37,7 @@ export async function getSemana(soloViendo = false): Promise<DiaSemana[]> {
   const vistos = new Set(
     (
       await sql<{ tv_id: number; temporada: number; episodio: number }[]>`
-        select tv_id, temporada, episodio from episodios_vistos
+        select tv_id, temporada, episodio from ${mis.episodios_vistos()}
         where tv_id = any(${sql.array(series.map((s) => s.tmdb_id))}::int[])`
     ).map((v) => `${v.tv_id}-${v.temporada}-${v.episodio}`)
   );

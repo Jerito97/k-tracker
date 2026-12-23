@@ -1,10 +1,12 @@
 /**
- * Candado simple: una sola contraseña (ILGI_PASSWORD). Al entrarla se guarda en
- * una cookie un hash de la contraseña, que el middleware compara en cada pedido.
- * Funciona tanto en el middleware (edge) como en las rutas (node).
+ * La cookie de sesión. La del dueño es un hash de su contraseña (ILGI_PASSWORD);
+ * la del resto, un código al azar guardado en la tabla `sesiones`. Las dos tienen
+ * la misma forma. Sirve tanto en el middleware (edge) como en las rutas (node);
+ * quién es cada uno se resuelve en lib/usuario.ts.
  */
 
 export const COOKIE = "ilgi_sesion";
+export const FORMA_COOKIE = /^[0-9a-f]{64}$/;
 export const UN_ANIO = 60 * 60 * 24 * 365;
 
 export async function tokenPara(password: string): Promise<string> {

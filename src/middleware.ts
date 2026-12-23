@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { COOKIE, iguales, passwordConfigurada, tokenPara } from "@/lib/auth";
+import { COOKIE, FORMA_COOKIE, passwordConfigurada } from "@/lib/auth";
 
-export async function middleware(req: NextRequest) {
-  const password = passwordConfigurada();
-
+/**
+ * Primer filtro, sin ir a la base: sin cookie de sesión no se pasa. De quién es
+ * la sesión y si vale lo decide `usuarioActual` (lib/usuario.ts) en cada página
+ * y en cada consulta.
+ */
+export function middleware(req: NextRequest) {
   // Sin contraseña configurada: libre en desarrollo, bloqueado en producción.
-  if (!password) {
+  if (!passwordConfigurada()) {
     if (process.env.NODE_ENV !== "production") return NextResponse.next();
     return bloquear(req);
   }
-
-  const cookie = req.cookies.get(COOKIE)?.value;
-  if (cookie && iguales(cookie, await tokenPara(password))) return NextResponse.next();
+  if (FORMA_COOKIE.test(req.cookies.get(COOKIE)?.value ?? "")) return NextResponse.next();
   return bloquear(req);
 }
 

@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { mio } from "./mio";
 import { getPersona } from "./tmdb";
 import { hoy, sumarDias } from "./fechas";
 import type { ActorSeguido, Credito, TituloResumen } from "./types";
@@ -10,26 +10,26 @@ export async function idsSeguidos(): Promise<Set<number>> {
 }
 
 export async function getSeguidos(): Promise<ActorSeguido[]> {
-  const sql = await db();
-  return sql<ActorSeguido[]>`select id, nombre, foto from actores_seguidos order by seguido_en desc`;
+  const { sql, mis } = await mio();
+  return sql<ActorSeguido[]>`select id, nombre, foto from ${mis.actores_seguidos()} order by seguido_en desc`;
 }
 
 export async function sigo(id: number): Promise<boolean> {
-  const sql = await db();
-  const [f] = await sql`select 1 from actores_seguidos where id = ${id}`;
+  const { sql, mis } = await mio();
+  const [f] = await sql`select 1 from ${mis.actores_seguidos()} where id = ${id}`;
   return Boolean(f);
 }
 
 export async function seguir(a: ActorSeguido): Promise<void> {
-  const sql = await db();
+  const { sql, yo } = await mio();
   await sql`
-    insert into actores_seguidos (id, nombre, foto) values (${a.id}, ${a.nombre}, ${a.foto})
-    on conflict (id) do update set nombre = excluded.nombre, foto = excluded.foto`;
+    insert into actores_seguidos (usuario_id, id, nombre, foto) values (${yo}, ${a.id}, ${a.nombre}, ${a.foto})
+    on conflict (usuario_id, id) do update set nombre = excluded.nombre, foto = excluded.foto`;
 }
 
 export async function dejarDeSeguir(id: number): Promise<void> {
-  const sql = await db();
-  await sql`delete from actores_seguidos where id = ${id}`;
+  const { sql, yo } = await mio();
+  await sql`delete from actores_seguidos where usuario_id = ${yo} and id = ${id}`;
 }
 
 export interface ObraDeActor extends Credito {
