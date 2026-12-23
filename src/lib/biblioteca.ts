@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { mio } from "./mio";
 import { getDetalle } from "./tmdb";
 import { hoy } from "./fechas";
 import type { Estado, Media } from "./types";
@@ -63,16 +63,16 @@ function aEntrada(f: Fila): Entrada {
 }
 
 export async function getEntrada(media: Media, id: number): Promise<Entrada | null> {
-  const sql = await db();
-  const [f] = await sql<Fila[]>`select * from titulos where media = ${media} and tmdb_id = ${id}`;
+  const { sql, mis } = await mio();
+  const [f] = await sql<Fila[]>`select * from ${mis.titulos()} where media = ${media} and tmdb_id = ${id}`;
   return f ? aEntrada(f) : null;
 }
 
 /** Mapa "media:id" → estado, para marcar las tarjetas de Explorar. */
 export async function getEstados(): Promise<Map<string, Estado>> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ media: Media; tmdb_id: number; estado: Estado }[]>`
-    select media, tmdb_id, estado from titulos`;
+    select media, tmdb_id, estado from ${mis.titulos()}`;
   return new Map(filas.map((f) => [`${f.media}:${f.tmdb_id}`, f.estado]));
 }
 
@@ -83,7 +83,7 @@ export interface Cambios {
 }
 
 export async function guardarEntrada(media: Media, id: number, cambios: Cambios): Promise<Entrada> {
-  const sql = await db();
+  const { sql, yo } = await mio();
   const d = await getDetalle(media, id);
   const actual = await getEntrada(media, id);
 
@@ -106,17 +106,17 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
 
   const [f] = await sql<Fila[]>`
     insert into titulos (
-      media, tmdb_id, estado, nota, resena,
+      usuario_id, media, tmdb_id, estado, nota, resena,
       titulo, titulo_original, poster, fecha, generos, duracion, total_episodios, puntaje_tmdb, reparto,
       terminado_en
     ) values (
-      ${media}, ${id}, ${estado}, ${nota}, ${resena},
+      ${yo}, ${media}, ${id}, ${estado}, ${nota}, ${resena},
       ${snapshot.titulo}, ${snapshot.titulo_original}, ${snapshot.poster}, ${snapshot.fecha},
       ${sql.array(snapshot.generos)}, ${snapshot.duracion}, ${snapshot.total_episodios}, ${snapshot.puntaje_tmdb},
       ${sql.json(snapshot.reparto)},
       ${estado === "vista" ? sql`now()` : null}
     )
-    on conflict (media, tmdb_id) do update set
+    on conflict (usuario_id, media, tmdb_id) do update set
       estado = excluded.estado,
       nota = excluded.nota,
       resena = excluded.resena,
@@ -144,21 +144,21 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
  * a la fecha nueva; los que fui marcando otros días quedan como estaban.
  */
 export async function cambiarFechaTerminado(media: Media, id: number, fecha: string): Promise<Entrada> {
-  const sql = await db();
+  const { sql, mis, yo } = await mio();
   const nueva = sql`((${fecha}::date + time '12:00') at time zone ${TZ})`;
   const fila = await sql.begin(async (tx) => {
     const [antes] = await tx<{ dia: string | null }[]>`
-      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM-DD') as dia from titulos
-      where media = ${media} and tmdb_id = ${id} and estado = 'vista' for update`;
+      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM-DD') as dia from ${mis.titulos()}
+      where usuario_id = ${yo} and media = ${media} and tmdb_id = ${id} and estado = 'vista' for update`;
     if (!antes) throw new Error("Solo se puede cambiar la fecha de algo marcado como Vista.");
     if (media === "tv" && antes.dia) {
       await tx`
         update episodios_vistos set visto_en = ${nueva}
-        where tv_id = ${id} and to_char(visto_en at time zone ${TZ}, 'YYYY-MM-DD') = ${antes.dia}`;
+        where usuario_id = ${yo} and tv_id = ${id} and to_char(visto_en at time zone ${TZ}, 'YYYY-MM-DD') = ${antes.dia}`;
     }
     const [f] = await tx<Fila[]>`
       update titulos set terminado_en = ${nueva}, actualizado_en = now()
-      where media = ${media} and tmdb_id = ${id} returning *`;
+      where usuario_id = ${yo} and media = ${media} and tmdb_id = ${id} returning *`;
     return f;
   });
   return aEntrada(fila);
@@ -174,10 +174,10 @@ export async function dondeLosVi(
 ): Promise<Map<number, { media: Media; id: number; titulo: string }[]>> {
   const out = new Map<number, { media: Media; id: number; titulo: string }[]>();
   if (actores.length === 0) return out;
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ actor: number; media: Media; tmdb_id: number; titulo: string }[]>`
     select (e->>'id')::int as actor, t.media, t.tmdb_id, t.titulo
-    from titulos t, jsonb_array_elements(t.reparto) e
+    from ${mis.titulos("t")}, jsonb_array_elements(t.reparto) e
     where t.reparto is not null
       and t.estado in ('vista', 'viendo')
       and (e->>'id')::int = any(${sql.array(actores)}::int[])
@@ -199,16 +199,16 @@ function repartoCorto(reparto: { id: number; nombre: string; foto: string | null
 
 /** Completa el reparto de títulos guardados antes de que existiera la columna (de a pocos). */
 export async function completarReparto() {
-  const sql = await db();
+  const { sql, mis, yo } = await mio();
   const faltan = await sql<{ media: Media; tmdb_id: number }[]>`
-    select media, tmdb_id from titulos
+    select media, tmdb_id from ${mis.titulos()}
     where reparto is null and estado in ('vista', 'viendo') limit 15`;
   await Promise.all(
     faltan.map(async (f) => {
       try {
         const d = await getDetalle(f.media, f.tmdb_id);
         await sql`update titulos set reparto = ${sql.json(repartoCorto(d.reparto))}
-          where media = ${f.media} and tmdb_id = ${f.tmdb_id}`;
+          where usuario_id = ${yo} and media = ${f.media} and tmdb_id = ${f.tmdb_id}`;
       } catch {
         /* se reintenta la próxima vez */
       }
@@ -217,10 +217,10 @@ export async function completarReparto() {
 }
 
 export async function quitarEntrada(media: Media, id: number): Promise<void> {
-  const sql = await db();
+  const { sql, yo } = await mio();
   await sql.begin(async (tx) => {
-    await tx`delete from titulos where media = ${media} and tmdb_id = ${id}`;
-    if (media === "tv") await tx`delete from episodios_vistos where tv_id = ${id}`;
+    await tx`delete from titulos where usuario_id = ${yo} and media = ${media} and tmdb_id = ${id}`;
+    if (media === "tv") await tx`delete from episodios_vistos where usuario_id = ${yo} and tv_id = ${id}`;
   });
 }
 
@@ -233,7 +233,7 @@ export async function listar(
   f: FiltrosLista = { orden: "", tipo: "", genero: "" },
   q = ""
 ): Promise<{ titulos: Entrada[]; generos: string[] }> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const patron = `%${q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const donde = q.trim()
     ? sql`(titulo ilike ${patron} or titulo_original ilike ${patron})`
@@ -248,13 +248,13 @@ export async function listar(
   }[f.orden];
   const [filas, generos] = await Promise.all([
     sql<Fila[]>`
-      select * from titulos where ${donde}
+      select * from ${mis.titulos()} where ${donde}
       ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
       ${f.genero ? sql`and ${f.genero} = any(generos)` : sql``}
       order by ${orden}, lower(titulo)`,
     // Géneros presentes en esta pestaña, para el filtro.
     sql<{ g: string }[]>`
-      select distinct unnest(generos) as g from titulos where ${donde}
+      select distinct unnest(generos) as g from ${mis.titulos()} where ${donde}
       ${f.tipo ? sql`and media = ${f.tipo}` : sql``}
       order by g`,
   ]);
@@ -262,9 +262,9 @@ export async function listar(
 }
 
 export async function contarPorEstado(): Promise<Record<Estado, number>> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ estado: Estado; n: number }[]>`
-    select estado, count(*)::int as n from titulos group by estado`;
+    select estado, count(*)::int as n from ${mis.titulos()} group by estado`;
   const out: Record<Estado, number> = { para_ver: 0, viendo: 0, vista: 0, abandonada: 0 };
   for (const f of filas) out[f.estado] = f.n;
   return out;
@@ -273,18 +273,18 @@ export async function contarPorEstado(): Promise<Record<Estado, number>> {
 /* --------------------------------------------------------------- capítulos */
 
 export async function getEpisodiosVistos(tvId: number): Promise<string[]> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ temporada: number; episodio: number }[]>`
-    select temporada, episodio from episodios_vistos where tv_id = ${tvId}`;
+    select temporada, episodio from ${mis.episodios_vistos()} where tv_id = ${tvId}`;
   return filas.map((f) => `${f.temporada}-${f.episodio}`);
 }
 
 /** Capítulos vistos por serie, para varias series a la vez. */
 export async function contarEpisodiosVistos(tvIds: number[]): Promise<Map<number, number>> {
   if (tvIds.length === 0) return new Map();
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ tv_id: number; n: number }[]>`
-    select tv_id, count(*)::int as n from episodios_vistos
+    select tv_id, count(*)::int as n from ${mis.episodios_vistos()}
     where tv_id = any(${sql.array(tvIds)}::int[]) group by tv_id`;
   return new Map(filas.map((f) => [f.tv_id, f.n]));
 }
@@ -293,9 +293,9 @@ export async function contarEpisodiosVistos(tvIds: number[]): Promise<Map<number
 export async function episodiosVistosPorSerie(tvIds: number[]): Promise<Map<number, Set<string>>> {
   const out = new Map<number, Set<string>>(tvIds.map((id) => [id, new Set<string>()]));
   if (tvIds.length === 0) return out;
-  const sql = await db();
+  const { sql, mis } = await mio();
   const filas = await sql<{ tv_id: number; temporada: number; episodio: number }[]>`
-    select tv_id, temporada, episodio from episodios_vistos
+    select tv_id, temporada, episodio from ${mis.episodios_vistos()}
     where tv_id = any(${sql.array(tvIds)}::int[])`;
   for (const f of filas) out.get(f.tv_id)?.add(`${f.temporada}-${f.episodio}`);
   return out;
@@ -309,7 +309,7 @@ export interface EpisodioMarca {
 
 export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], visto: boolean) {
   if (episodios.length === 0) return;
-  const sql = await db();
+  const { sql, yo } = await mio();
 
   if (visto) {
     // Si la serie no estaba en mi lista (o estaba "Para ver"), pasa a "Viendo".
@@ -317,18 +317,19 @@ export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], 
     if (!actual || actual.estado === "para_ver") await guardarEntrada("tv", tvId, { estado: "viendo" });
 
     const filas = episodios.map((e) => ({
+      usuario_id: yo,
       tv_id: tvId,
       temporada: e.temporada,
       episodio: e.episodio,
       duracion: e.duracion,
     }));
     await sql`
-      insert into episodios_vistos ${sql(filas, "tv_id", "temporada", "episodio", "duracion")}
-      on conflict (tv_id, temporada, episodio) do update set duracion = excluded.duracion`;
+      insert into episodios_vistos ${sql(filas, "usuario_id", "tv_id", "temporada", "episodio", "duracion")}
+      on conflict (usuario_id, tv_id, temporada, episodio) do update set duracion = excluded.duracion`;
   } else {
     for (const e of episodios) {
       await sql`delete from episodios_vistos
-        where tv_id = ${tvId} and temporada = ${e.temporada} and episodio = ${e.episodio}`;
+        where usuario_id = ${yo} and tv_id = ${tvId} and temporada = ${e.temporada} and episodio = ${e.episodio}`;
     }
   }
 }
@@ -402,7 +403,7 @@ function rangoMeses(anio?: number): string[] {
 }
 
 export async function getStats(anio?: number): Promise<Stats> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   type Fragmento = any; // fragmento SQL de postgres.js (los tipos genéricos no lo aceptan bien)
   const enAnio = (col: Fragmento) =>
     anio ? sql`and extract(year from ${col} at time zone ${TZ}) = ${anio}` : sql``;
@@ -420,16 +421,16 @@ export async function getStats(anio?: number): Promise<Stats> {
 
   const [vistas, minutosPelis, episodios, generos, promedio, diferencias, anios, meses, actores, minutosMes, titulosMes, seriesRecord, peliRecord] = await Promise.all([
     sql<{ media: Media; n: number }[]>`
-      select media, count(*)::int as n from titulos
+      select media, count(*)::int as n from ${mis.titulos()}
       where estado = 'vista' ${enAnio(terminado())} group by media`,
     sql<{ m: number }[]>`
-      select coalesce(sum(duracion), 0)::int as m from titulos
+      select coalesce(sum(duracion), 0)::int as m from ${mis.titulos()}
       where media = 'movie' and estado = 'vista' ${enAnio(terminado())}`,
     sql<{ n: number; m: number; series: number }[]>`
       select count(*)::int as n, coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as m,
         count(distinct e.tv_id)::int as series
-      from episodios_vistos e
-      left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+      from ${mis.episodios_vistos("e")}
+      left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
       where true ${enAnio(sql`e.visto_en`)}`,
     sql<{ genero: string; cantidad: number; total: number; nota: number | null; poster: string | null }[]>`
       select g as genero,
@@ -437,36 +438,36 @@ export async function getStats(anio?: number): Promise<Stats> {
              (sum(count(*)) over ())::int as total,
              round(avg(nota)::numeric, 1)::float as nota,
              (array_agg(poster order by nota desc nulls last, actualizado_en desc) filter (where poster is not null))[1] as poster
-      from titulos, unnest(generos) as g
+      from ${mis.titulos()}, unnest(generos) as g
       where ${generoEstados} ${enAnio(fechaNota())}
       group by g order by cantidad desc, nota desc nulls last limit 8`,
     sql<{ mio: number | null; tmdb: number | null; n: number }[]>`
       select round(avg(nota)::numeric, 1)::float as mio,
              round(avg(puntaje_tmdb)::numeric, 1)::float as tmdb,
              count(*)::int as n
-      from titulos where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}`,
+      from ${mis.titulos()} where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}`,
     sql<{ media: Media; tmdb_id: number; titulo: string; poster: string | null; nota: number; puntaje_tmdb: number }[]>`
-      select media, tmdb_id, titulo, poster, nota, puntaje_tmdb from titulos
+      select media, tmdb_id, titulo, poster, nota, puntaje_tmdb from ${mis.titulos()}
       where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}
       order by abs(nota - puntaje_tmdb) desc limit 3`,
     sql<{ anio: number }[]>`
       select distinct extract(year from f at time zone ${TZ})::int as anio from (
-        select terminado_en as f from titulos where terminado_en is not null
-        union all select visto_en from episodios_vistos
+        select terminado_en as f from ${mis.titulos()} where terminado_en is not null
+        union all select visto_en from ${mis.episodios_vistos()}
       ) x order by anio desc`,
     sql<{ mes: string; minutos: number }[]>`
       select mes, sum(m)::int as minutos from (
         select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes,
                coalesce(e.duracion, t.duracion, 60) as m, e.visto_en as f
-        from episodios_vistos e left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+        from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
         union all
         select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0), terminado_en
-        from titulos where media = 'movie' and estado = 'vista' and terminado_en is not null
+        from ${mis.titulos()} where media = 'movie' and estado = 'vista' and terminado_en is not null
       ) x where true ${enAnio(sql`f`)}
       group by mes order by minutos desc limit 1`,
     sql<{ id: number; nombre: string; foto: string | null; cantidad: number }[]>`
       select (a->>'id')::int as id, max(a->>'nombre') as nombre, max(a->>'foto') as foto, count(*)::int as cantidad
-      from titulos, jsonb_array_elements(coalesce(reparto, '[]'::jsonb)) as a
+      from ${mis.titulos()}, jsonb_array_elements(coalesce(reparto, '[]'::jsonb)) as a
       where ${generoEstados} ${enAnio(fechaNota())}
       group by (a->>'id')::int
       having count(*) > 1
@@ -474,15 +475,15 @@ export async function getStats(anio?: number): Promise<Stats> {
     sql<{ mes: string; minutos: number }[]>`
       select mes, sum(m)::int as minutos from (
         select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes, coalesce(e.duracion, t.duracion, 60) as m
-        from episodios_vistos e left join titulos t on t.media = 'tv' and t.tmdb_id = e.tv_id
+        from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
         union all
         select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0)
-        from titulos where media = 'movie' and estado = 'vista' and terminado_en is not null
+        from ${mis.titulos()} where media = 'movie' and estado = 'vista' and terminado_en is not null
       ) x where mes between ${desde} and ${hasta}
       group by mes`,
     sql<{ mes: string; n: number }[]>`
       select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') as mes, count(*)::int as n
-      from titulos where estado = 'vista' and terminado_en is not null
+      from ${mis.titulos()} where estado = 'vista' and terminado_en is not null
         and to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta}
       group by mes`,
     sql<{ tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[]>`
@@ -491,11 +492,11 @@ export async function getStats(anio?: number): Promise<Stats> {
         coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as minutos,
         count(distinct (e.visto_en at time zone ${TZ})::date)::int as dias_distintos,
         ((max(e.visto_en at time zone ${TZ}))::date - (min(e.visto_en at time zone ${TZ}))::date + 1)::int as dias
-      from titulos t join episodios_vistos e on e.tv_id = t.tmdb_id
+      from ${mis.titulos("t")} join ${mis.episodios_vistos("e")} on e.tv_id = t.tmdb_id
       where t.media = 'tv' and t.estado = 'vista' ${enAnio(sql`t.terminado_en`)}
       group by t.tmdb_id, t.titulo, t.poster`,
     sql<{ tmdb_id: number; titulo: string; poster: string | null; duracion: number }[]>`
-      select tmdb_id, titulo, poster, duracion from titulos
+      select tmdb_id, titulo, poster, duracion from ${mis.titulos()}
       where media = 'movie' and estado = 'vista' and duracion is not null ${enAnio(terminado())}
       order by duracion desc limit 1`,
   ]);

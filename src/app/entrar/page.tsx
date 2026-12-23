@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { RamaCerezo } from "@/components/Iconos";
+import { PantallaEntrar } from "@/components/PantallaEntrar";
+import { mandar, olvidarGuardado } from "@/components/sesion";
 
 export default function Entrar() {
+  const [nombre, setNombre] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -13,15 +15,10 @@ export default function Entrar() {
     setCargando(true);
     setError(null);
     try {
-      const res = await fetch("/api/entrar", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "No se pudo entrar");
+      await mandar("/api/entrar", { nombre, password });
+      await olvidarGuardado();
       const volver = new URLSearchParams(window.location.search).get("volver");
-      window.location.href = volver && volver.startsWith("/") && !volver.startsWith("//") ? volver : "/";
+      window.location.href = volver && /^\/(?![/\\])/.test(volver) ? volver : "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
       setCargando(false);
@@ -29,27 +26,37 @@ export default function Entrar() {
   };
 
   return (
-    <main className="entrar">
-      <div className="entrar-marca">
-        <RamaCerezo className="entrar-rama" />
-        <span className="entrar-nombre">Ramyeon</span>
-        <span className="entrar-sub">Mi tracker de k-dramas y películas</span>
-      </div>
+    <PantallaEntrar>
       <form onSubmit={enviar} className="entrar-form">
+        <input
+          className="input"
+          placeholder="Nombre"
+          aria-label="Nombre"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          autoFocus
+        />
         <input
           type="password"
           className="input"
           placeholder="Contraseña"
+          aria-label="Contraseña"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          autoFocus
         />
-        <button className="boton boton-ancho" disabled={!password || cargando}>
+        <button className="boton boton-ancho" disabled={!nombre.trim() || !password || cargando}>
           {cargando ? "Entrando…" : "Entrar"}
         </button>
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
       </form>
-    </main>
+    </PantallaEntrar>
   );
 }

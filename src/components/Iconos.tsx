@@ -28,6 +28,12 @@ export const IconoBarras = (p: P) => (
     <path d="M5 20v-6M10 20V9M15 20V4M20 20v-9" />
   </svg>
 );
+export const IconoPersona = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" />
+  </svg>
+);
 export const IconoPlay = (p: P) => (
   <svg {...base} {...p}>
     <path d="M7 4.5v15l12-7.5z" />

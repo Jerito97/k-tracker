@@ -6,6 +6,7 @@ import { idsSeguidos, mapaDeSeguidos } from "@/lib/actores";
 import { FilaActores, FilaParaVos, FilaVuelven } from "@/components/Destacados";
 import { Portada, PortadaCargando } from "@/components/Portada";
 import { leerFiltros } from "@/lib/filtros";
+import { pedirUsuario } from "@/lib/usuario";
 import { hoy } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,8 @@ export default async function Inicio({
 }) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(searchParams)) if (typeof v === "string") params.set(k, v);
+
+  await pedirUsuario(params.size ? `/?${params}` : "/");
 
   // Si TMDB falla acá, la pantalla igual carga (sin opciones de género/plataforma).
   const filtros = leerFiltros(params);

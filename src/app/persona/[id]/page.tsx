@@ -1,3 +1,4 @@
+import { pedirUsuario } from "@/lib/usuario";
 import { notFound } from "next/navigation";
 import { getPersona, TmdbError } from "@/lib/tmdb";
 import { getEstados } from "@/lib/biblioteca";
@@ -30,6 +31,7 @@ function edad(nacimiento: string) {
 export default async function Persona({ params }: { params: { id: string } }) {
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
+  await pedirUsuario(`/persona/${id}`);
   const [p, estados, siguiendo] = await Promise.all([cargar(id), getEstados(), sigo(id).catch(() => false)]);
   const vistos = p.creditos.filter((c) => estados.get(`${c.media}:${c.id}`) === "vista").length;
 

@@ -14,7 +14,7 @@ const TABS = [
     activo: (p: string) => p === "/" || p.startsWith("/serie") || p.startsWith("/peli") || p.startsWith("/persona"),
   },
   { href: "/lista", label: "Mi lista", Icono: IconoMarcador, activo: (p: string) => p.startsWith("/lista") },
-  { href: "/stats", label: "Estadísticas", Icono: IconoBarras, activo: (p: string) => p.startsWith("/stats") },
+  { href: "/stats", label: "Estadísticas", Icono: IconoBarras, activo: (p: string) => p.startsWith("/stats") || p.startsWith("/cuenta") },
 ];
 
 /** Cada cuánto, como mucho, vuelve a preguntar si hoy sale algo. */

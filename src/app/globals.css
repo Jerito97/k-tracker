@@ -3118,3 +3118,102 @@ img {
     transition: none !important;
   }
 }
+
+/* ------------------------------------------------------------------ cuenta */
+
+.entrar-texto {
+  margin: 0;
+  color: var(--tinta-2);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.entrar-texto p,
+.entrar-texto .seccion-h {
+  margin: 0;
+  color: inherit;
+}
+
+.entrar-form .input[readonly] {
+  color: var(--tinta-2);
+  background: var(--fondo-2);
+}
+
+.stats-header .stats-h {
+  margin-right: auto;
+}
+
+.cuenta-header {
+  justify-content: flex-start;
+}
+
+.cuenta {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 24px 20px;
+}
+
+.cuenta p {
+  margin: 0 0 14px;
+  color: var(--tinta-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.cuenta label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--tinta-2);
+  font-size: 14px;
+}
+
+.cuenta-fila {
+  display: flex;
+  gap: 10px;
+}
+
+.cuenta-fila .input {
+  min-width: 0;
+}
+
+.cuenta-link code {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.cuenta .nota-chica {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.cuenta-texto {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font-size: 14.5px;
+}
+
+.cuenta-otros {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cuenta-otros li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--borde);
+}
+
+.cuenta-salir {
+  align-self: flex-start;
+}

@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { mio } from "./mio";
 import { getDetalle } from "./tmdb";
 import type { Media, TituloResumen } from "./types";
 
@@ -15,16 +15,16 @@ export interface Recomendacion extends TituloResumen {
  * sale de mis notas más altas.
  */
 export async function getParaVos(): Promise<Recomendacion[]> {
-  const sql = await db();
+  const { sql, mis } = await mio();
   const [semillas, mios] = await Promise.all([
     sql<{ media: Media; tmdb_id: number; titulo: string; nota: number | null }[]>`
-      (select media, tmdb_id, titulo, nota from titulos
+      (select media, tmdb_id, titulo, nota from ${mis.titulos()}
         where nota >= 8 order by nota desc, coalesce(terminado_en, actualizado_en) desc limit 8)
       union all
-      (select media, tmdb_id, titulo, null from titulos
+      (select media, tmdb_id, titulo, null from ${mis.titulos()}
         where nota is null and estado in ('vista', 'viendo')
         order by coalesce(terminado_en, actualizado_en) desc limit 4)`,
-    sql<{ media: Media; tmdb_id: number }[]>`select media, tmdb_id from titulos`,
+    sql<{ media: Media; tmdb_id: number }[]>`select media, tmdb_id from ${mis.titulos()}`,
   ]);
   // Con suficientes notas altas, solo uso esas.
   const conNota = semillas.filter((s) => s.nota !== null);

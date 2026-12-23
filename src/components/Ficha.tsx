@@ -1,3 +1,4 @@
+import { pedirUsuario } from "@/lib/usuario";
 import { notFound } from "next/navigation";
 import { getDetalle, getTodosLosEpisodios, TmdbError } from "@/lib/tmdb";
 import { completarReparto, dondeLosVi, getEntrada, getEpisodiosVistos, getEstados } from "@/lib/biblioteca";
@@ -24,6 +25,7 @@ async function cargarDetalle(media: Media, id: number): Promise<Detalle> {
 
 export async function Ficha({ media, id }: { media: Media; id: number }) {
   if (!Number.isInteger(id) || id <= 0) notFound();
+  await pedirUsuario(`/${media === "tv" ? "serie" : "peli"}/${id}`);
 
   const d = await cargarDetalle(media, id);
   const tv = media === "tv";

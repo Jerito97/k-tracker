@@ -21,7 +21,7 @@ Los datos de los títulos vienen de [TMDB](https://www.themoviedb.org/): series 
 | App | Next.js 14 (App Router) + TypeScript, en Vercel (plan Hobby) |
 | Datos de títulos | API de TMDB, llamada **solo desde el servidor**: la key nunca llega al navegador. Las respuestas se cachean entre 30 minutos y 1 día. |
 | Mis datos | Postgres en **Neon** (plan gratis, se conecta desde Vercel). Las tablas se crean solas la primera vez. |
-| Acceso | Una sola contraseña (`ILGI_PASSWORD`). Al entrarla queda una cookie por un año. Sin ella, la app y la API responden 401. |
+| Acceso | Cada quien entra con nombre y contraseña, y la sesión dura un año. Quien administra la app usa `ILGI_PASSWORD`; el resto crea su cuenta con un link de invitación de un solo uso (vence en 7 días), que sale de **Mi cuenta**. Sin sesión, la API responde 401. |
 | Instalable | Manifest + íconos para "Agregar a inicio" en iPhone (pantalla completa, respeta el notch). Un service worker (`public/sw.js`) guarda páginas, archivos y pósters para usarla sin conexión. |
 | Tipografía | Cormorant Garamond para títulos, Noto Serif KR para el hangul y el texto. Se sirven desde la propia app con `next/font`. |
 | Imágenes | Los pósters se piden a TMDB en el tamaño que se muestran (w342 en grillas, w92/w185 en miniaturas). |
@@ -37,7 +37,8 @@ src/
     lista/                Mi lista (con "Esta semana")
     persona/[id]          Página de un actor o actriz
     stats/                Estadísticas
-    entrar/               Pantalla de contraseña
+    entrar/               Entrar, y crear la cuenta desde una invitación
+    cuenta/               Mi cuenta: nombre, invitar, cerrar sesión
     manifest.ts           Manifest de la PWA
     api/
       explorar/           Resultados filtrados (TMDB + mis estados)
@@ -59,11 +60,16 @@ src/
     imagenes.ts           Tamaños de imagen de TMDB
     db.ts                 Conexión y creación de tablas
     filtros.ts            Filtros de Explorar ↔ URL
-    auth.ts, middleware   Candado con contraseña (ILGI_PASSWORD)
+    auth.ts, middleware   Cookie de sesión y primer filtro
+    usuario.ts            Usuarios, sesiones e invitaciones
+    mio.ts                Puerta a los datos: cada consulta ve solo los de quien la hace
 ```
 
 ### Tablas
 
+Las tres tablas de datos llevan `usuario_id`: cada quien tiene su lista, sus capítulos y sus actores.
+
+- `usuarios`, `sesiones`, `invitaciones`: cuentas, sesiones abiertas y links de un solo uso. Las contraseñas se guardan con scrypt; de los códigos se guarda solo el hash.
 - `titulos`: un registro por título que agregué, con estado, nota, reseña y fechas. Guarda además una copia de los datos básicos (título, póster, géneros, duración y reparto principal) para que la lista y las estadísticas no dependan de TMDB.
 - `actores_seguidos`: los actores y actrices que sigo (id de TMDB, nombre y foto).
 - `episodios_vistos`: un registro por capítulo marcado, con su duración (para las horas vistas).
@@ -100,4 +106,4 @@ Abrí http://localhost:3000. En desarrollo, si `ILGI_PASSWORD` está vacía, no 
 2. **Neon:** en el proyecto de Vercel, andá a **Storage → Create Database → Neon** (plan Free) y conectala al proyecto. Eso agrega `DATABASE_URL` sola.
 3. **Variables:** en **Settings → Environment Variables**, cargá `TMDB_API_KEY` y `ILGI_PASSWORD`.
 4. **Deploy.**
-5. **En el iPhone:** abrí la URL en Safari, entrá con la contraseña y tocá **Compartir → Agregar a inicio**.
+5. **En el iPhone:** abrí la URL en Safari, entrá con tu nombre (al principio, `Jero`; se cambia en **Mi cuenta**) y la contraseña, y tocá **Compartir → Agregar a inicio**.

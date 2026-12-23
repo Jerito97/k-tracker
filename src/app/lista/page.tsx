@@ -1,3 +1,4 @@
+import { pedirUsuario } from "@/lib/usuario";
 import { PaginaMarca } from "@/components/PaginaMarca";
 import Link from "next/link";
 import { PosterCard } from "@/components/PosterCard";
@@ -121,6 +122,7 @@ const PESTANAS: { estado: Estado; label: string }[] = [
 ];
 
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
+  await pedirUsuario("/lista");
   const verActores = searchParams.estado === "actores";
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
   const q = (searchParams.q ?? "").trim().slice(0, 80);

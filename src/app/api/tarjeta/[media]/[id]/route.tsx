@@ -4,7 +4,7 @@ import { getEntrada } from "@/lib/biblioteca";
 import { anio, diaArgentina, fechaCorta } from "@/lib/fechas";
 import { tamano } from "@/lib/imagenes";
 import { esMedia } from "@/lib/types";
-import { idValido } from "../../../_util";
+import { errorJson, idValido } from "../../../_util";
 
 /**
  * Tarjeta para compartir (1080×1920, formato historia): póster, títulos, mi
@@ -66,7 +66,12 @@ function recortar(texto: string, max: number): string {
 export async function GET(_req: Request, { params }: Ctx) {
   const id = idValido(params.id);
   if (!esMedia(params.media) || !id) return NextResponse.json({ error: "Título inválido." }, { status: 400 });
-  const e = await getEntrada(params.media, id);
+  let e: Awaited<ReturnType<typeof getEntrada>>;
+  try {
+    e = await getEntrada(params.media, id);
+  } catch (err) {
+    return errorJson(err);
+  }
   if (!e) return NextResponse.json({ error: "No está en tu lista." }, { status: 404 });
 
   const tv = e.media === "tv";
