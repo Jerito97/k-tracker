@@ -51,8 +51,8 @@ export function CompartirTarjeta({ media, id, titulo }: { media: Media; id: numb
 
   return (
     <>
-      <button className="boton boton-secundario compartir-tarjeta" onClick={() => setAbierta(true)}>
-        <IconoCompartir className="boton-icono-svg" />
+      <button className="boton boton-suave compartir-tarjeta" onClick={() => setAbierta(true)}>
+        <IconoCompartir className="boton-svg" />
         <span>Compartir como imagen</span>
       </button>
 
@@ -74,7 +74,7 @@ export function CompartirTarjeta({ media, id, titulo }: { media: Media; id: numb
               <div className="tarjeta-acciones">
                 {puedeCompartir ? (
                   <button className="boton boton-ancho" onClick={compartir}>
-                    <IconoCompartir className="boton-icono-svg" />
+                    <IconoCompartir className="boton-svg" />
                     <span>Compartir</span>
                   </button>
                 ) : (

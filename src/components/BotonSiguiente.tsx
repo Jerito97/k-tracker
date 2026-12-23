@@ -5,14 +5,22 @@ import { useState } from "react";
 import { marcar } from "./acciones";
 import { IconoCheck } from "./Iconos";
 
-/** "+ Cap. 5" sobre la tarjeta de Viendo: marca el próximo capítulo sin entrar a la ficha. */
-export function BotonSiguiente({ tvId, temporada, episodio }: { tvId: number; temporada: number; episodio: number }) {
+interface Props {
+  tvId: number;
+  temporada: number;
+  episodio: number;
+  /** Botón ancho con texto; si no, un círculo con la tilde. */
+  grande?: boolean;
+}
+
+/** Marca el próximo capítulo desde Viendo, sin entrar a la ficha. */
+export function BotonSiguiente({ tvId, temporada, episodio, grande }: Props) {
   const router = useRouter();
   const [estado, setEstado] = useState<"listo" | "guardando" | "hecho" | "error">("listo");
-  const texto = temporada > 1 ? `T${temporada} · Cap. ${episodio}` : `Cap. ${episodio}`;
+  const texto = `capítulo ${episodio}${temporada > 1 ? ` de la T${temporada}` : ""}`;
 
   const tocar = async () => {
-    if (estado === "guardando") return;
+    if (estado === "guardando" || estado === "hecho") return;
     setEstado("guardando");
     try {
       await marcar(tvId, [{ temporada, episodio }], true);
@@ -25,13 +33,13 @@ export function BotonSiguiente({ tvId, temporada, episodio }: { tvId: number; te
 
   return (
     <button
-      className={`boton-siguiente ${estado}`}
+      className={`${grande ? "boton boton-claro" : "boton-tilde"} ${estado}`}
       onClick={tocar}
       disabled={estado === "guardando"}
-      aria-label={`Marcar como visto: ${texto}`}
+      aria-label={estado === "error" ? `No se pudo guardar. Reintentar: ${texto}` : `Marcar como visto: ${texto}`}
     >
-      {estado === "hecho" ? <IconoCheck /> : <span aria-hidden="true">+</span>}
-      {estado === "error" ? "Reintentar" : texto}
+      {!grande && estado === "error" ? <span aria-hidden="true">!</span> : <IconoCheck className="boton-svg" />}
+      {grande && (estado === "error" ? "Reintentar" : estado === "hecho" ? "Marcado" : `Marcar ${texto}`)}
     </button>
   );
 }

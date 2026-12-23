@@ -11,10 +11,11 @@ import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
 import { contarPorEstado, episodiosVistosPorSerie, listar } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
-import { BotonSiguiente } from "@/components/BotonSiguiente";
+import { FilaLista, TarjetaPrincipal, nombreCapitulo } from "@/components/FilaLista";
+import { MasPestanas } from "@/components/MasPestanas";
 import type { Detalle } from "@/lib/types";
 import { anio, diasHasta, fechaCorta, hoy } from "@/lib/fechas";
-import { ESTADOS, ESTADO_LABEL, esEstado, type Estado } from "@/lib/types";
+import { esEstado, type Estado } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,11 @@ const VACIO: Record<Estado, string> = {
 interface Progreso {
   vistos: number;
   emitidos: number;
-  /** El primer capítulo ya emitido que no vi (para el botón "+ Cap."). */
+  /** El primer capítulo ya emitido que no vi (para el botón de marcar). */
   siguiente: { temporada: number; episodio: number } | null;
+  /** Cuándo sale el próximo, para las que tengo al día. */
+  proximo: string | null;
+  fondo: string | null;
 }
 
 /** Capítulos vistos y emitidos, y cuál sigue, por serie (solo para las que estoy viendo). */
@@ -45,7 +49,13 @@ async function progresos(ids: number[]): Promise<Map<number, Progreso>> {
       const emitidos = d ? capitulosEmitidos(d) : 0;
       return [
         id,
-        { vistos: Math.min(visto.size, emitidos), emitidos, siguiente: d ? siguienteCapitulo(d, visto) : null },
+        {
+          vistos: Math.min(visto.size, emitidos),
+          emitidos,
+          siguiente: d ? siguienteCapitulo(d, visto) : null,
+          proximo: d?.proximoEpisodio?.fecha ?? null,
+          fondo: d?.fondo ?? null,
+        },
       ];
     }),
   );
@@ -93,6 +103,23 @@ function textoEstreno(fecha: string): string {
   return `Sale el ${d < 300 ? corta.replace(/\s\d{4}$/, "") : corta}`;
 }
 
+/** Por dónde voy: "Sigue el capítulo 7", "El próximo sale el 4 ene". */
+function lineaViendo(t: { media: "tv" | "movie"; fecha: string | null }, p: Progreso | undefined): string {
+  if (t.media === "movie") return ["Película", anio(t.fecha)].filter(Boolean).join(" · ");
+  if (p?.siguiente) return `Sigue ${nombreCapitulo(p.siguiente)}`;
+  if (p?.proximo) {
+    const d = diasHasta(p.proximo);
+    return d <= 0 ? "El próximo sale hoy" : d === 1 ? "El próximo sale mañana" : `El próximo sale el ${fechaCorta(p.proximo, true)}`;
+  }
+  return anio(t.fecha);
+}
+
+const PESTANAS: { estado: Estado; label: string }[] = [
+  { estado: "viendo", label: "Viendo" },
+  { estado: "para_ver", label: "Para ver" },
+  { estado: "vista", label: "Vistas" },
+];
+
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   const verActores = searchParams.estado === "actores";
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
@@ -100,7 +127,7 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   const buscando = q.length > 0;
   const filtros = leerFiltrosLista(searchParams);
   const hayFiltros = Boolean(filtros.tipo || filtros.genero);
-  const conVueltas = (estado === "vista" && !verActores) || buscando;
+  const conVueltas = estado === "vista" && !verActores && !buscando;
   const [{ titulos, generos }, conteo, semana, seguidos, vuelven] = await Promise.all([
     verActores ? Promise.resolve({ titulos: [], generos: [] }) : listar(estado, filtros, q),
     contarPorEstado(),
@@ -118,18 +145,23 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   const soloVuelven = estado === "vista" && !verActores && !buscando && searchParams.vuelven === "1";
   const mostrados = soloVuelven ? titulos.filter((t) => t.media === "tv" && vuelven.has(t.id)) : titulos;
 
+  // Viendo abre con lo que sale hoy y no vi; si no hay, con la primera que tenga algo pendiente.
+  const deHoy = semana?.find((d) => d.fecha === hoy())?.estrenos.filter((e) => !e.visto) ?? [];
+  const marcables = estado === "viendo" && !buscando ? mostrados.filter((t) => t.media === "tv" && progreso.get(t.id)?.siguiente) : [];
+  const principal = marcables.find((t) => deHoy.some((e) => e.tvId === t.id)) ?? marcables[0] ?? null;
+  const estrenoHoy = principal && deHoy.find((e) => e.tvId === principal.id);
+
   return (
     <>
       <header className="pagina-header lista-header">
         <RamaCerezo className="rama rama-lista" />
         <PaginaMarca />
         <h1 className="pagina-titulo">Mi lista</h1>
-        <p className="pagina-sub">Lo que veo, lo que quiero ver y lo que ya vi</p>
-        <BuscarLista q={q} volverA={hrefPestana(estado, filtros.orden, filtros.tipo)} />
+        <BuscarLista q={q} volverA={verActores ? "/lista?estado=actores" : hrefPestana(estado, filtros.orden, filtros.tipo)} />
       </header>
 
       <nav className="pestanas" aria-label="Estados">
-        {ESTADOS.map((e) => (
+        {PESTANAS.map(({ estado: e, label }) => (
           <Link
             key={e}
             href={hrefPestana(e, filtros.orden, filtros.tipo)}
@@ -137,17 +169,21 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
             aria-current={e === activa ? "page" : undefined}
             replace
           >
-            {ESTADO_LABEL[e]} <span className="pestana-n">{conteo[e]}</span>
+            {label} <span className="pestana-n">{conteo[e]}</span>
           </Link>
         ))}
-        <Link
-          href="/lista?estado=actores"
-          className={`pestana${activa === "actores" ? " on" : ""}`}
-          aria-current={activa === "actores" ? "page" : undefined}
-          replace
-        >
-          Mis actores <span className="pestana-n">{seguidos.length}</span>
-        </Link>
+        <MasPestanas
+          activa={activa}
+          opciones={[
+            {
+              valor: "abandonada",
+              label: "Abandonadas",
+              n: conteo.abandonada,
+              href: hrefPestana("abandonada", filtros.orden, filtros.tipo),
+            },
+            { valor: "actores", label: "Mis actores", n: seguidos.length, href: "/lista?estado=actores" },
+          ]}
+        />
       </nav>
 
       {verActores && !buscando ? (
@@ -175,14 +211,25 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
         )
       ) : (
         <>
-          {semana && <EstaSemana dias={semana} />}
-
           {buscando && (
             <p className="lista-resultados">
               {titulos.length === 0
                 ? `Nada en tu lista con “${q}”.`
                 : `${titulos.length} ${titulos.length === 1 ? "resultado" : "resultados"} en toda tu lista`}
             </p>
+          )}
+
+          {principal && (
+            <TarjetaPrincipal
+              t={principal}
+              fondo={progreso.get(principal.id)?.fondo ?? null}
+              aviso={
+                estrenoHoy
+                  ? `Hoy sale ${nombreCapitulo(estrenoHoy)}`
+                  : `Sigue ${nombreCapitulo(progreso.get(principal.id)!.siguiente!)}`
+              }
+              siguiente={progreso.get(principal.id)!.siguiente!}
+            />
           )}
 
           {!buscando && (conteo[estado] > 1 || hayFiltros) && (
@@ -200,13 +247,33 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
 
           {mostrados.length === 0 ? (
             !buscando && <p className="vacio">{hayFiltros ? "Nada con estos filtros." : VACIO[estado]}</p>
+          ) : estado === "viendo" || buscando ? (
+            <ul className="filas">
+              {mostrados
+                .filter((t) => t !== principal)
+                .map((t) => {
+                  const pr = t.estado === "viendo" ? progreso.get(t.id) : undefined;
+                  return (
+                    <FilaLista
+                      key={`${t.media}:${t.id}`}
+                      t={t}
+                      estado={buscando ? t.estado : null}
+                      linea={
+                        t.estado === "viendo"
+                          ? lineaViendo(t, pr)
+                          : [anio(t.fecha), t.nota != null && `★ ${t.nota}`].filter(Boolean).join(" · ")
+                      }
+                      progreso={pr}
+                      siguiente={pr?.siguiente}
+                    />
+                  );
+                })}
+            </ul>
           ) : (
             <main className="grilla">
               {mostrados.map((t, i) => {
-                const pr = progreso.get(t.id) ?? null;
-                const n = pr ? pr.emitidos - pr.vistos : 0;
                 const sale = proximos.get(`${t.media}:${t.id}`);
-                const tarjeta = (
+                return (
                   <PosterCard
                     key={`${t.media}:${t.id}`}
                     media={t.media}
@@ -216,37 +283,22 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                     poster={t.poster}
                     puntaje={t.puntajeTmdb}
                     miNota={t.nota}
-                    estado={buscando ? t.estado : null}
                     linea={anio(sale ?? t.fecha)}
                     insignia={
-                      t.media === "tv" && n > 0
-                        ? `${n} sin ver`
-                        : t.media === "tv" && vuelven.has(t.id)
-                          ? textoVuelta(vuelven.get(t.id)!)
-                          : sale
-                            ? textoEstreno(sale)
-                            : null
+                      t.media === "tv" && vuelven.has(t.id)
+                        ? textoVuelta(vuelven.get(t.id)!)
+                        : sale
+                          ? textoEstreno(sale)
+                          : null
                     }
-                    insigniaTono={n > 0 ? "vino" : undefined}
-                    progreso={pr}
                     prioridad={i < 4}
                   />
-                );
-                if (!pr?.siguiente || t.estado !== "viendo") return tarjeta;
-                return (
-                  <div key={`${t.media}:${t.id}`} className="poster-con-accion">
-                    {tarjeta}
-                    <BotonSiguiente
-                      key={`${pr.siguiente.temporada}-${pr.siguiente.episodio}`}
-                      tvId={t.id}
-                      temporada={pr.siguiente.temporada}
-                      episodio={pr.siguiente.episodio}
-                    />
-                  </div>
                 );
               })}
             </main>
           )}
+
+          {semana && <EstaSemana dias={semana} />}
         </>
       )}
     </>

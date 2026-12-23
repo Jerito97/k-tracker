@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Estado, Media } from "@/lib/types";
 import { ESTADO_LABEL } from "@/lib/types";
 import { decimal } from "@/lib/fechas";
-import { IconoChispa, IconoEstrella } from "./Iconos";
+import { IconoCheck, IconoChispa, IconoEstrella, IconoMarcador, IconoPlay, IconoX } from "./Iconos";
 import { tamano } from "@/lib/imagenes";
 
 interface Props {
@@ -15,15 +15,11 @@ interface Props {
   linea?: string;
   puntaje?: number | null;
   estado?: Estado | null;
-  /** Etiqueta destacada arriba a la izquierda (ej: "3 sin ver"). */
+  /** Lo que la destaca, en color debajo del póster (ej: "T2 confirmada", "Con IU"). */
   insignia?: string | null;
-  /** "vino" para lo que es mío (capítulos sin ver); rosa por defecto. */
-  insigniaTono?: "vino";
   miNota?: number | null;
   /** Por qué tiene buena pinta (ej: "Escrita por quien hizo Mr. Sunshine"). */
   motivo?: string | null;
-  /** Capítulos vistos sobre emitidos: muestra la barrita de progreso. */
-  progreso?: { vistos: number; emitidos: number } | null;
   prioridad?: boolean;
 }
 
@@ -43,7 +39,6 @@ export function PosterCard(p: Props) {
   const ko = tituloCoreano(p.titulo, p.tituloOriginal);
   // Con el año solo, todo entra en una fila; con una línea larga el hangul va arriba, aparte.
   const koAparte = ko && (p.linea?.length ?? 0) > 6;
-  const pendientes = p.progreso ? Math.max(0, p.progreso.emitidos - p.progreso.vistos) : 0;
 
   return (
     <Link href={hrefTitulo(p.media, p.id)} className="poster-card">
@@ -57,20 +52,7 @@ export function PosterCard(p: Props) {
           </div>
         )}
 
-        <div className="poster-arriba">
-          <div className="poster-izq">
-            {p.estado && (
-              <span className={`poster-estado estado-${p.estado}`}>
-                <span className="dot" />
-                {ESTADO_LABEL[p.estado]}
-              </span>
-            )}
-            {p.insignia && (
-              <span className={`poster-insignia${p.insigniaTono ? ` ${p.insigniaTono}` : ""}`}>{p.insignia}</span>
-            )}
-          </div>
-          {p.media === "movie" && <span className="poster-tag">Película</span>}
-        </div>
+        {p.estado && <MarcaEstado estado={p.estado} />}
       </div>
 
       <div className="poster-info">
@@ -86,6 +68,7 @@ export function PosterCard(p: Props) {
               {ko}
             </span>
           )}
+          {p.media === "movie" && <span className="poster-tag">Peli</span>}
           {p.linea && <span className="poster-linea">{p.linea}</span>}
           {p.miNota != null ? (
             <span className="poster-puntaje mio" title="Mi nota">
@@ -99,24 +82,27 @@ export function PosterCard(p: Props) {
             )
           )}
         </div>
+        {p.insignia && <div className="poster-insignia">{p.insignia}</div>}
         {p.motivo && (
           <div className="poster-motivo">
             <IconoChispa />
             <span>{p.motivo}</span>
           </div>
         )}
-        {p.progreso && p.progreso.emitidos > 0 && (
-          <div className="poster-progreso">
-            <span className="poster-barra" aria-hidden="true">
-              <span style={{ width: `${Math.min(100, (p.progreso.vistos / p.progreso.emitidos) * 100)}%` }} />
-            </span>
-            <span>
-              {pendientes === 0 ? "Al día" : `${pendientes} ${pendientes === 1 ? "ep. pendiente" : "eps. pendientes"}`}
-            </span>
-          </div>
-        )}
       </div>
     </Link>
+  );
+}
+
+const ICONO_ESTADO = { para_ver: IconoMarcador, viendo: IconoPlay, vista: IconoCheck, abandonada: IconoX };
+
+/** Circulito en la esquina del póster: ya está en mi lista. No tapa la imagen. */
+function MarcaEstado({ estado }: { estado: Estado }) {
+  const Icono = ICONO_ESTADO[estado];
+  return (
+    <span className={`marca-estado estado-${estado}`} role="img" aria-label={ESTADO_LABEL[estado]}>
+      <Icono />
+    </span>
   );
 }
 
@@ -127,16 +113,12 @@ interface FondoProps {
   tituloOriginal?: string | null;
   fondo?: string | null;
   poster: string | null;
-  insignia?: string | null;
   estado?: Estado | null;
   linea?: string;
-  /** Mostrar el título en hangul antes de la línea. */
-  conCoreano?: boolean;
 }
 
 /** Tarjeta horizontal (Vuelven, De tus actores): imagen de fondo y el texto abajo. */
 export function FondoCard(p: FondoProps) {
-  const ko = p.conCoreano ? tituloCoreano(p.titulo, p.tituloOriginal) : null;
   const src = p.fondo ? tamano(p.fondo, "w780") : tamano(p.poster, "w342");
   return (
     <Link href={hrefTitulo(p.media, p.id)} className="fondo-card">
@@ -149,24 +131,10 @@ export function FondoCard(p: FondoProps) {
             {p.tituloOriginal || p.titulo}
           </div>
         )}
-        <div className="poster-arriba">
-          <div className="poster-izq">
-            {p.insignia && <span className="poster-insignia">{p.insignia}</span>}
-            {p.estado && (
-              <span className={`poster-estado estado-${p.estado}`}>
-                <span className="dot" />
-                {ESTADO_LABEL[p.estado]}
-              </span>
-            )}
-          </div>
-          {p.media === "movie" && <span className="poster-tag">Película</span>}
-        </div>
+        {p.estado && <MarcaEstado estado={p.estado} />}
       </div>
       <div className="fondo-titulo">{p.titulo}</div>
-      <div className="fondo-meta">
-        {ko && <span lang="ko">{ko}</span>}
-        {p.linea && <span>{p.linea}</span>}
-      </div>
+      {p.linea && <div className="fondo-meta">{p.linea}</div>}
     </Link>
   );
 }

@@ -8,13 +8,13 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f8efea",
-    theme_color: "#f8efea",
+    background_color: "#fbf4f0",
+    theme_color: "#fbf4f0",
     lang: "es-AR",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/ramyeon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/ramyeon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/ramyeon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
