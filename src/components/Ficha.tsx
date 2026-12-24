@@ -1,3 +1,5 @@
+import { getOpiniones } from "@/lib/amigos";
+import { OpinionesAmigos } from "./Amigos";
 import { pedirUsuario } from "@/lib/usuario";
 import { notFound } from "next/navigation";
 import { getDetalle, getTodosLosEpisodios, TmdbError } from "@/lib/tmdb";
@@ -29,7 +31,7 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
 
   const d = await cargarDetalle(media, id);
   const tv = media === "tv";
-  const [entrada, episodios, vistos, estados, losVi] = await Promise.all([
+  const [entrada, episodios, vistos, estados, losVi, opiniones] = await Promise.all([
     getEntrada(media, id),
     tv ? getTodosLosEpisodios(d) : Promise.resolve([] as Episodio[]),
     tv ? getEpisodiosVistos(id) : Promise.resolve([] as string[]),
@@ -38,6 +40,7 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
       d.reparto.map((p) => p.id),
       { media, id }
     ).catch(() => new Map<number, { titulo: string }[]>()),
+    getOpiniones(media, id).catch(() => []),
   ]);
   // Si hay títulos viejos sin reparto guardado, se completan de a poco (sin esperar).
   void completarReparto().catch(() => {});
@@ -69,6 +72,7 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
       </p>
     </section>
   );
+  const amigos = <OpinionesAmigos opiniones={opiniones} tv={tv} />;
   // Si ya la estoy viendo, primero van los capítulos; si la estoy descubriendo, de qué trata.
   const siguiendola = entrada?.estado === "viendo";
 
@@ -129,8 +133,10 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
             />
           )}
 
+          {!siguiendola && amigos}
           {!siguiendola && sinopsis}
           {tv && <Capitulos />}
+          {siguiendola && amigos}
           {siguiendola && sinopsis}
         </VistosProvider>
 

@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
+import { hayAmigos } from "@/lib/amigos";
 import { capitulosDeHoy } from "@/lib/semana";
 import { errorJson } from "../_util";
 
 export const dynamic = "force-dynamic";
 
-/** Cuántos capítulos de lo que estoy viendo salen hoy (y no vi todavía). */
+/** Para la barra de abajo: capítulos de lo que estoy viendo que salen hoy (y no vi), y si hay alguien más anotado. */
 export async function GET() {
   try {
-    return NextResponse.json({ capitulos: await capitulosDeHoy() });
+    const [capitulos, amigos] = await Promise.all([capitulosDeHoy(), hayAmigos()]);
+    return NextResponse.json({ capitulos, amigos });
   } catch (err) {
     return errorJson(err);
   }

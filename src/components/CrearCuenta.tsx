@@ -53,7 +53,7 @@ export function CrearCuenta({
   return (
     <form onSubmit={enviar} className="entrar-form">
       <p className="entrar-texto">
-        {nombreFijo ? `Hola, ${nombreFijo}. Elegí una contraseña nueva.` : "Elegí un nombre y una contraseña para tener tu propia lista."}
+        {nombreFijo ? `Hola, ${nombreFijo}. Elegí una contraseña nueva.` : "Elegí un nombre y una contraseña para tener tu propia lista. La gente que está en la app va a ver tu lista, tus notas y tus reseñas, y vos las suyas."}
       </p>
       {abierta && (
         <p className="nota-chica">En este teléfono está abierta la cuenta de {abierta}. Si seguís, se cambia por esta.</p>

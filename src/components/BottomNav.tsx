@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EVENTO_CAPITULOS } from "./acciones";
-import { IconoBarras, IconoBrujula, IconoMarcador } from "./Iconos";
+import { CLAVE_AMIGOS } from "./sesion";
+import { IconoAmigos, IconoBarras, IconoBrujula, IconoMarcador } from "./Iconos";
 
 const TABS = [
   {
@@ -14,6 +15,7 @@ const TABS = [
     activo: (p: string) => p === "/" || p.startsWith("/serie") || p.startsWith("/peli") || p.startsWith("/persona"),
   },
   { href: "/lista", label: "Mi lista", Icono: IconoMarcador, activo: (p: string) => p.startsWith("/lista") },
+  { href: "/amigos", label: "Amigos", Icono: IconoAmigos, activo: (p: string) => p.startsWith("/amigos") },
   { href: "/stats", label: "Estadísticas", Icono: IconoBarras, activo: (p: string) => p.startsWith("/stats") || p.startsWith("/cuenta") },
 ];
 
@@ -22,12 +24,12 @@ const ESPERA_MS = 15_000;
 
 export function BottomNav() {
   const pathname = usePathname() || "/";
-  const hoySale = useHoySale(pathname);
+  const { hoySale, amigos } = useAvisos(pathname);
   if (pathname.startsWith("/entrar")) return null;
 
   return (
     <nav className="bottom-nav" aria-label="Secciones">
-      {TABS.map(({ href, label, Icono, activo }) => {
+      {TABS.filter((t) => t.href !== "/amigos" || amigos || pathname.startsWith("/amigos")).map(({ href, label, Icono, activo }) => {
         const on = activo(pathname);
         const aviso = href === "/lista" && hoySale > 0;
         return (
@@ -53,19 +55,33 @@ export function BottomNav() {
 /**
  * Cuántos capítulos de lo que estoy viendo salen hoy y no vi. Pregunta al abrir
  * la app, al volver a ella y al cambiar de pantalla (como mucho cada 15 s).
+ * De paso dice si hay alguien más anotado; se recuerda para que la pestaña
+ * Amigos no aparezca de golpe cada vez.
  */
-function useHoySale(pathname: string): number {
+function useAvisos(pathname: string): { hoySale: number; amigos: boolean } {
   const [n, setN] = useState(0);
+  const [amigos, setAmigos] = useState(false);
   const ultima = useRef(0);
 
   useEffect(() => {
     if (pathname.startsWith("/entrar")) return;
+    try {
+      if (localStorage.getItem(CLAVE_AMIGOS)) setAmigos(true);
+    } catch {
+      /* sin almacenamiento: espera la respuesta */
+    }
     const preguntar = () => {
       if (Date.now() - ultima.current < ESPERA_MS) return;
       ultima.current = Date.now();
       fetch("/api/hoy")
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => d && setN(Number(d.capitulos) || 0))
+        .then((d) => {
+          if (!d) return;
+          setN(Number(d.capitulos) || 0);
+          setAmigos(Boolean(d.amigos));
+          if (d.amigos) localStorage.setItem(CLAVE_AMIGOS, "1");
+          else localStorage.removeItem(CLAVE_AMIGOS);
+        })
         .catch(() => {});
     };
     preguntar();
@@ -82,5 +98,5 @@ function useHoySale(pathname: string): number {
     };
   }, [pathname]);
 
-  return n;
+  return { hoySale: n, amigos };
 }

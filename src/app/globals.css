@@ -1938,7 +1938,7 @@ img {
 .bottom-nav-item {
   display: flex;
   flex: 1;
-  max-width: calc(var(--ancho) / 3);
+  max-width: calc(var(--ancho) / 4);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -3216,4 +3216,268 @@ img {
 
 .cuenta-salir {
   align-self: flex-start;
+}
+
+/* ------------------------------------------------------------------ amigos */
+
+.amigos {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 24px 20px 0;
+}
+
+.amigos .seccion-h {
+  margin-bottom: 2px;
+}
+
+.amigos-invitar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--acento);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.amigos-cargando {
+  margin-top: 24px;
+}
+
+.amigo-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amigo-lista > li {
+  padding: 12px 0;
+}
+
+.amigo-lista > li + li {
+  border-top: 1px solid var(--borde);
+}
+
+.amigo-fila {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--tinta);
+}
+
+.amigo-texto {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.amigo-texto strong {
+  font-weight: 700;
+}
+
+.amigo-texto a {
+  color: var(--tinta);
+}
+
+.amigo-texto small {
+  color: var(--tinta-3);
+  font-size: 13px;
+}
+
+.amigo-flecha {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--tinta-3);
+  transform: rotate(-90deg);
+}
+
+.amigo-nota {
+  flex: none;
+  min-width: 40px;
+  color: var(--acento);
+  font-family: var(--display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+}
+
+.boton-chico {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.amigo-lista .boton-chico {
+  margin: 6px 0 0 70px;
+}
+
+.amigo-opinion {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.amigo-opinion summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 44px;
+  color: var(--acento);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.amigo-opinion summary::-webkit-details-marker,
+.perfil-mas summary::-webkit-details-marker {
+  display: none;
+}
+
+.amigo-opinion summary small {
+  font-weight: 400;
+}
+
+.amigo-opinion details p {
+  margin: 0 0 4px;
+  color: var(--tinta-2);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.perfil {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.perfil > section > .seccion-h,
+.perfil-frase {
+  padding: 0 20px;
+}
+
+.perfil-header {
+  padding: calc(var(--seguro-arriba) + 68px) 20px 0;
+}
+
+.perfil-header h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.perfil-header p {
+  margin: 8px 0 0;
+  color: var(--tinta-2);
+  font-size: 15px;
+}
+
+.perfil-cargando {
+  margin: calc(var(--seguro-arriba) + 68px) 20px 0;
+}
+
+.perfil-tres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 12px;
+  padding: 0 20px;
+}
+
+.perfil-frase {
+  margin: -6px 0 6px;
+  color: var(--tinta-2);
+  font-size: 15px;
+}
+
+.perfil-notas {
+  width: calc(100% - 40px);
+  margin: 0 20px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.perfil-notas th {
+  max-width: 90px;
+  padding: 4px 0 4px 14px;
+  overflow: hidden;
+  color: var(--tinta-3);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perfil-notas td {
+  border-top: 1px solid var(--borde);
+}
+
+.perfil-notas td:first-child {
+  width: 100%;
+}
+
+.perfil-notas td a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tinta);
+  line-height: 1.3;
+}
+
+.perfil-notas td + td {
+  padding-left: 14px;
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.perfil-notas td:nth-child(2) {
+  color: var(--acento);
+}
+
+.perfil-mas summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--acento);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.perfil-mas[open] summary {
+  display: none;
+}
+
+.perfil-mas thead,
+.perfil-tres .poster-meta {
+  display: none;
+}
+
+.amigo-fila .fila-poster {
+  width: 56px;
+  height: 84px;
+  border-radius: 8px;
+}
+
+.amigo-inicial {
+  display: grid;
+  place-items: center;
+  color: var(--tinta-2);
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: 700;
 }

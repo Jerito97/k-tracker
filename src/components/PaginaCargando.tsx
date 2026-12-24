@@ -43,3 +43,23 @@ export function StatsCargando() {
     </div>
   );
 }
+
+export function AmigosCargando() {
+  return (
+    <div aria-busy="true">
+      <header className="stats-header">
+        <h1 className="stats-h">Amigos</h1>
+      </header>
+      <div className="filas amigos-cargando">{huecos(5, "esqueleto-fila")}</div>
+    </div>
+  );
+}
+
+export function PerfilCargando() {
+  return (
+    <div className="perfil" aria-busy="true">
+      <div className="esqueleto esqueleto-numero perfil-cargando" />
+      <main className="grilla grilla-cargando">{huecos(4, "esqueleto-poster")}</main>
+    </div>
+  );
+}
