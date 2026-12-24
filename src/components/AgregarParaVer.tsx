@@ -6,7 +6,7 @@ import { guardar } from "./acciones";
 import { IconoCheck, IconoMas } from "./Iconos";
 
 /** "+ Para ver" de la portada: suma el título a la lista sin salir de Explorar. */
-export function AgregarParaVer({ media, id }: { media: Media; id: number }) {
+export function AgregarParaVer({ media, id, chico = false }: { media: Media; id: number; chico?: boolean }) {
   const [estado, setEstado] = useState<"listo" | "guardando" | "hecho" | "error">("listo");
   const agregar = async () => {
     setEstado("guardando");
@@ -18,7 +18,7 @@ export function AgregarParaVer({ media, id }: { media: Media; id: number }) {
     }
   };
   return (
-    <button className="boton" onClick={agregar} disabled={estado === "guardando" || estado === "hecho"} aria-live="polite">
+    <button className={chico ? "boton boton-suave boton-chico" : "boton"} onClick={agregar} disabled={estado === "guardando" || estado === "hecho"} aria-live="polite">
       {estado === "hecho" ? <IconoCheck className="boton-svg" /> : <IconoMas className="boton-svg" />}
       {estado === "hecho" ? "En tu lista" : estado === "error" ? "Reintentar" : "Para ver"}
     </button>

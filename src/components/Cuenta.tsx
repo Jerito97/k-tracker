@@ -111,7 +111,7 @@ export function Cuenta({ nombre: inicial, dueno, otros }: Props) {
         {dueno && (
           <section>
             <h2 className="seccion-h">Invitar</h2>
-            <p>Quien abra el link crea su cuenta y arma su propia lista. No ve la tuya, ni vos la suya.</p>
+            <p>Quien abra el link crea su cuenta y arma su propia lista. Entre todos pueden ver sus listas, notas y reseñas.</p>
             {link ? (
               <div className="cuenta-link">
                 <p>{link.para ? `Link para que ${link.para} ponga una contraseña nueva:` : "Link de invitación:"}</p>
