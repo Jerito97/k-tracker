@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Noto_Serif_KR } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
+import { Vuelo } from "@/components/Vuelo";
 import { SinConexion } from "@/components/SinConexion";
 
 // Las fuentes se sirven desde la propia app (next/font): sin pedir CSS a Google
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="app">{children}</div>
         <BottomNav />
         <SinConexion />
+        <Vuelo />
       </body>
     </html>
   );

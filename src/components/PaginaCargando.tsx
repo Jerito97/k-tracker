@@ -33,8 +33,9 @@ export function ListaCargando() {
 export function AmigosCargando() {
   return (
     <div aria-busy="true">
-      <header className="stats-header">
-        <h1 className="stats-h">Amigos</h1>
+      <header className="pagina-header amigos-header">
+        <PaginaMarca />
+        <h1 className="pagina-titulo">Amigos</h1>
       </header>
       <div className="filas amigos-cargando">{huecos(5, "esqueleto-fila")}</div>
     </div>

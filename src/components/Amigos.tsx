@@ -4,6 +4,7 @@ import { cuandoFue, hoy } from "@/lib/fechas";
 import { tamano } from "@/lib/imagenes";
 import { AgregarParaVer } from "./AgregarParaVer";
 import { IconoCaret } from "./Iconos";
+import { Luz } from "./Luz";
 import { hrefTitulo } from "./PosterCard";
 
 function Poster({ t }: { t: TituloAmigo }) {
@@ -22,7 +23,8 @@ const avance = (vistos: number, total: number | null) =>
 export function FilaAmigo({ a }: { a: Amigo }) {
   const v = a.viendo;
   return (
-    <li>
+    <li className={v ? "amigo-viendo" : undefined}>
+      {v && <Luz src={v.poster} />}
       <Link href={`/amigos/${a.id}`} className="amigo-fila">
         {v ? <Poster t={v} /> : <span className="fila-poster amigo-inicial" aria-hidden="true">{a.nombre.charAt(0).toUpperCase()}</span>}
         <span className="amigo-texto">

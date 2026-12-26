@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ESTADO_LABEL, type Estado, type Media } from "@/lib/types";
 import { tamano } from "@/lib/imagenes";
 import { BotonSiguiente } from "./BotonSiguiente";
+import { Luz } from "./Luz";
 import { hrefTitulo } from "./PosterCard";
 
 export interface Siguiente {
@@ -79,15 +80,19 @@ export function TarjetaPrincipal({
   fondo,
   aviso,
   siguiente,
+  progreso,
 }: {
   t: Item;
   fondo: string | null;
   aviso: string;
   siguiente: Siguiente | null;
+  progreso?: { vistos: number; emitidos: number };
 }) {
   const src = fondo ? tamano(fondo, "w780") : tamano(t.poster, "w500");
   return (
-    <section className="principal">
+    <div className="principal-caja">
+      <Luz src={fondo ?? t.poster} clase="principal-luz" />
+      <section className="principal">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {src && <img src={src} alt="" className="principal-img" />}
       <Link href={hrefTitulo(t.media, t.id)} className="principal-link">
@@ -103,6 +108,12 @@ export function TarjetaPrincipal({
           grande
         />
       )}
-    </section>
+      {progreso && progreso.emitidos > 0 && (
+        <span className="principal-avance" aria-hidden="true">
+          <span style={{ width: `${Math.min(100, (progreso.vistos / progreso.emitidos) * 100)}%` }} />
+        </span>
+      )}
+      </section>
+    </div>
   );
 }

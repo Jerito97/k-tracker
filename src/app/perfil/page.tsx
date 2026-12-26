@@ -32,7 +32,10 @@ export default async function Perfil({ searchParams }: { searchParams: { periodo
         linea={
           t.titulos === 0
             ? "Todavía no marcaste nada"
-            : `${horas(t.minutos)} entre ${t.titulos} ${t.titulos === 1 ? "título" : "series y películas"}`
+            : <>
+                <b className="perfil-horas">{horas(t.minutos)}</b> entre {t.titulos}{" "}
+                {t.titulos === 1 ? "título" : "series y películas"}
+              </>
         }
         boton={
           <Link href="/cuenta" className="hero-boton perfil-ajustes" aria-label="Mi cuenta">

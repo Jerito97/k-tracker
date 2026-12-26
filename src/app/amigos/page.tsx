@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FilaAmigo, FilaNovedad } from "@/components/Amigos";
+import { PaginaMarca } from "@/components/PaginaMarca";
 import { getAmigos, getNovedades } from "@/lib/amigos";
 import { pedirUsuario } from "@/lib/usuario";
 
@@ -11,8 +12,9 @@ export default async function Amigos() {
 
   return (
     <>
-      <header className="stats-header">
-        <h1 className="stats-h">Amigos</h1>
+      <header className="pagina-header amigos-header">
+        <PaginaMarca />
+        <h1 className="pagina-titulo">Amigos</h1>
         {yo.dueno && (
           <Link href="/cuenta" className="amigos-invitar">
             Invitar
@@ -26,8 +28,8 @@ export default async function Amigos() {
           <>
             <section>
               <h2 className="seccion-h">Ahora mismo</h2>
-              <ul className="amigo-lista">
-                {amigos.map((a) => (
+              <ul className="amigo-lista amigo-ahora">
+                {[...amigos].sort((a, b) => Number(!!b.viendo) - Number(!!a.viendo)).map((a) => (
                   <FilaAmigo key={a.id} a={a} />
                 ))}
               </ul>
