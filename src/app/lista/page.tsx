@@ -10,7 +10,7 @@ import { getSeguidos } from "@/lib/actores";
 import { getVuelven, textoVuelta } from "@/lib/vuelven";
 import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
-import { contarPorEstado, episodiosVistosPorSerie, listar } from "@/lib/biblioteca";
+import { contarPorEstado, episodiosVistosPorSerie, listar, ultimaQueVi } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
 import { FilaLista, TarjetaPrincipal, nombreCapitulo } from "@/components/FilaLista";
 import { MasPestanas } from "@/components/MasPestanas";
@@ -130,12 +130,13 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   const filtros = leerFiltrosLista(searchParams);
   const hayFiltros = Boolean(filtros.tipo || filtros.genero);
   const conVueltas = estado === "vista" && !verActores && !buscando;
-  const [{ titulos, generos }, conteo, semana, seguidos, vuelven] = await Promise.all([
+  const [{ titulos, generos }, conteo, semana, seguidos, vuelven, ultima] = await Promise.all([
     verActores ? Promise.resolve({ titulos: [], generos: [] }) : listar(estado, filtros, q),
     contarPorEstado(),
     estado === "viendo" && !verActores && !buscando ? getSemana().catch(() => []) : Promise.resolve(null),
     getSeguidos().catch(() => []),
     conVueltas ? getVuelven().catch(() => new Map()) : Promise.resolve(new Map()),
+    estado === "viendo" && !verActores && !buscando ? ultimaQueVi() : Promise.resolve(null),
   ]);
 
   const series = titulos.filter((t) => t.media === "tv" && t.estado === "viendo").map((t) => t.id);
@@ -147,11 +148,13 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
   const soloVuelven = estado === "vista" && !verActores && !buscando && searchParams.vuelven === "1";
   const mostrados = soloVuelven ? titulos.filter((t) => t.media === "tv" && vuelven.has(t.id)) : titulos;
 
-  // Viendo abre con lo que sale hoy y no vi; si no hay, con la primera que tenga algo pendiente.
+  // Viendo abre siempre con la última que vi, sin importar cómo esté ordenado el resto.
   const deHoy = semana?.find((d) => d.fecha === hoy())?.estrenos.filter((e) => !e.visto) ?? [];
-  const marcables = estado === "viendo" && !buscando ? mostrados.filter((t) => t.media === "tv" && progreso.get(t.id)?.siguiente) : [];
-  const principal = marcables.find((t) => deHoy.some((e) => e.tvId === t.id)) ?? marcables[0] ?? null;
-  const estrenoHoy = principal && deHoy.find((e) => e.tvId === principal.id);
+  const seriesViendo = estado === "viendo" && !buscando && !verActores ? mostrados.filter((t) => t.media === "tv") : [];
+  const principal = seriesViendo.find((t) => t.id === ultima) ?? seriesViendo[0] ?? null;
+  const prPrincipal = principal ? progreso.get(principal.id) : undefined;
+  const saleHoy = (t: { media: string; id: number }) => t.media === "tv" && deHoy.find((e) => e.tvId === t.id);
+  const estrenoHoy = principal && saleHoy(principal);
 
   return (
     <>
@@ -224,13 +227,13 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
           {principal && (
             <TarjetaPrincipal
               t={principal}
-              fondo={progreso.get(principal.id)?.fondo ?? null}
+              fondo={prPrincipal?.fondo ?? null}
               aviso={
                 estrenoHoy
                   ? `Hoy sale ${nombreCapitulo(estrenoHoy)}`
-                  : `Sigue ${nombreCapitulo(progreso.get(principal.id)!.siguiente!)}`
+                  : lineaViendo(principal, prPrincipal)
               }
-              siguiente={progreso.get(principal.id)!.siguiente!}
+              siguiente={prPrincipal?.siguiente ?? null}
             />
           )}
 
@@ -262,7 +265,7 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                       estado={buscando ? t.estado : null}
                       linea={
                         t.estado === "viendo"
-                          ? lineaViendo(t, pr)
+                          ? [saleHoy(t) && "Hoy sale capítulo", lineaViendo(t, pr)].filter(Boolean).join(" · ")
                           : [anio(t.fecha), t.nota != null && `★ ${t.nota}`].filter(Boolean).join(" · ")
                       }
                       progreso={pr}

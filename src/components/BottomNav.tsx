@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { EVENTO_CAPITULOS } from "./acciones";
 import { CLAVE_AMIGOS } from "./sesion";
-import { IconoAmigos, IconoBarras, IconoBrujula, IconoMarcador } from "./Iconos";
+import { IconoAmigos, IconoBrujula, IconoMarcador, IconoPersona } from "./Iconos";
 
 const TABS = [
   {
@@ -16,7 +16,7 @@ const TABS = [
   },
   { href: "/lista", label: "Mi lista", Icono: IconoMarcador, activo: (p: string) => p.startsWith("/lista") },
   { href: "/amigos", label: "Amigos", Icono: IconoAmigos, activo: (p: string) => p.startsWith("/amigos") },
-  { href: "/stats", label: "Estadísticas", Icono: IconoBarras, activo: (p: string) => p.startsWith("/stats") || p.startsWith("/cuenta") },
+  { href: "/perfil", label: "Perfil", Icono: IconoPersona, activo: (p: string) => p.startsWith("/perfil") || p.startsWith("/cuenta") },
 ];
 
 /** Cada cuánto, como mucho, vuelve a preguntar si hoy sale algo. */

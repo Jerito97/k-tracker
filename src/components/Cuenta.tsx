@@ -77,7 +77,7 @@ export function Cuenta({ nombre: inicial, dueno, otros }: Props) {
   return (
     <>
       <header className="stats-header cuenta-header">
-        <Link href="/stats" className="boton-icono" aria-label="Volver a Estadísticas">
+        <Link href="/perfil" className="boton-icono" aria-label="Volver a mi perfil">
           <IconoVolver />
         </Link>
         <h1 className="stats-h">Mi cuenta</h1>

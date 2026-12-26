@@ -12,7 +12,7 @@ export function SelectorPeriodo({ anios, actual }: { anios: number[]; actual: nu
       <select
         aria-label="Período"
         value={actual ?? ""}
-        onChange={(e) => router.replace(e.target.value ? `/stats?periodo=${e.target.value}` : "/stats")}
+        onChange={(e) => router.replace(e.target.value ? `/perfil?periodo=${e.target.value}` : "/perfil", { scroll: false })}
       >
         <option value="">Todo el tiempo</option>
         {anios.map((a) => (

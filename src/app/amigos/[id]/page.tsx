@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PosterCard, hrefTitulo } from "@/components/PosterCard";
+import { MejoresNotas, PortadaPerfil } from "@/components/PerfilPartes";
 import { Volver } from "@/components/Volver";
 import { getPerfil, type TituloDePerfil } from "@/lib/amigos";
 import { anio } from "@/lib/fechas";
+import { mejoresNotas, mosaico } from "@/lib/perfil";
 import { ESTADOS, esEstado, type Estado } from "@/lib/types";
 import { pedirUsuario } from "@/lib/usuario";
 
@@ -38,6 +40,7 @@ export default async function Perfil({
 
   const conteo = Object.fromEntries(ESTADOS.map((e) => [e, titulos.filter((t) => t.estado === e).length])) as Record<Estado, number>;
   const viendo = titulos.find((t) => t.estado === "viendo");
+  const mejores = mejoresNotas(titulos);
   const recomienda = titulos
     .filter((t) => t.nota != null && t.nota >= ENCANTO && (!t.mio || t.mio.estado === "para_ver"))
     .sort((a, b) => b.nota! - a.nota!)
@@ -54,17 +57,20 @@ export default async function Perfil({
 
   return (
     <div className="perfil">
-      <header className="perfil-header">
-        <div className="persona-volver">
-          <Volver />
-        </div>
-        <h1>{nombre}</h1>
-        <p>
-          {[`${conteo.vista} ${conteo.vista === 1 ? "vista" : "vistas"}`, viendo && `viendo ${viendo.titulo}`]
-            .filter(Boolean)
-            .join(", ")}
-        </p>
-      </header>
+      <PortadaPerfil
+        nombre={nombre}
+        posters={mosaico(titulos.filter((t) => t.estado === "vista" || t.estado === "viendo"), mejores)}
+        linea={[`${conteo.vista} ${conteo.vista === 1 ? "vista" : "vistas"}`, viendo && `viendo ${viendo.titulo}`]
+          .filter(Boolean)
+          .join(", ")}
+        boton={
+          <div className="persona-volver">
+            <Volver />
+          </div>
+        }
+      />
+
+      <MejoresNotas titulo="Sus mejores notas" mejores={mejores} />
 
       {recomienda.length > 0 && (
         <section>
