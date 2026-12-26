@@ -234,6 +234,7 @@ export default async function MiLista({ searchParams }: { searchParams: Record<s
                   : lineaViendo(principal, prPrincipal)
               }
               siguiente={prPrincipal?.siguiente ?? null}
+              progreso={prPrincipal}
             />
           )}
 

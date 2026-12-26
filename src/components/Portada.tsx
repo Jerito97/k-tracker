@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cuandoSale, getPortada } from "@/lib/portada";
 import { tamano } from "@/lib/imagenes";
 import type { TituloResumen } from "@/lib/types";
+import { Luz } from "./Luz";
 import { AgregarParaVer } from "./AgregarParaVer";
 import { hrefTitulo, tituloCoreano } from "./PosterCard";
 
@@ -14,6 +15,7 @@ export async function Portada({ respaldo }: { respaldo: TituloResumen[] }) {
   const href = hrefTitulo(t.media, t.id);
   return (
     <section className="portada" aria-label={`Recomendación de hoy: ${t.titulo}`}>
+      <Luz src={t.poster} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={tamano(t.poster, "w780") ?? ""} alt="" className="portada-img" fetchPriority="high" />
       <div className="portada-velo" />

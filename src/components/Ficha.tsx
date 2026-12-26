@@ -9,6 +9,8 @@ import { IconoEstrella } from "./Iconos";
 import { PosterCard, tieneHangul } from "./PosterCard";
 import Link from "next/link";
 import type { Detalle, Episodio, Media, Proveedor } from "@/lib/types";
+import { Luz } from "./Luz";
+import { tamano } from "@/lib/imagenes";
 import { Acciones } from "./Acciones";
 import { FechaVista } from "./FechaVista";
 import { MiNota } from "./MiNota";
@@ -78,10 +80,17 @@ export async function Ficha({ media, id }: { media: Media; id: number }) {
 
   return (
     <article className="ficha">
+      <Luz src={d.poster ?? d.fondo} />
       <div className="hero">
         {d.fondo || d.poster ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={d.poster ?? d.fondo ?? ""} alt="" className="hero-img" />
+          <img
+            src={d.poster ?? d.fondo ?? ""}
+            alt=""
+            className="hero-img"
+            // El de la grilla ya está bajado: se ve al instante mientras llega el grande.
+            style={{ backgroundImage: `url("${tamano(d.poster ?? d.fondo, "w342")}")` }}
+          />
         ) : (
           <div className="hero-img hero-vacio" />
         )}

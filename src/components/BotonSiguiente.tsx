@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { marcar } from "./acciones";
 import { IconoCheck } from "./Iconos";
 
@@ -17,6 +17,7 @@ interface Props {
 export function BotonSiguiente({ tvId, temporada, episodio, grande }: Props) {
   const router = useRouter();
   const [estado, setEstado] = useState<"listo" | "guardando" | "hecho" | "error">("listo");
+  const [, startTransition] = useTransition();
   const texto = `capítulo ${episodio}${temporada > 1 ? ` de la T${temporada}` : ""}`;
 
   const tocar = async () => {
@@ -25,7 +26,7 @@ export function BotonSiguiente({ tvId, temporada, episodio, grande }: Props) {
     try {
       await marcar(tvId, [{ temporada, episodio }], true);
       setEstado("hecho");
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch {
       setEstado("error");
     }

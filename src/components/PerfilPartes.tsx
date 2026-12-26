@@ -13,7 +13,7 @@ export function PortadaPerfil({
   boton,
 }: {
   nombre: string;
-  linea: string;
+  linea: React.ReactNode;
   posters: string[];
   boton: React.ReactNode;
 }) {
