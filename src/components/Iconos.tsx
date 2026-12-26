@@ -23,15 +23,17 @@ export const IconoMarcador = (p: P) => (
     <path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" />
   </svg>
 );
-export const IconoBarras = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M5 20v-6M10 20V9M15 20V4M20 20v-9" />
-  </svg>
-);
 export const IconoPersona = (p: P) => (
   <svg {...base} {...p}>
     <circle cx="12" cy="8" r="4" />
     <path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" />
+  </svg>
+);
+export const IconoAjustes = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
   </svg>
 );
 export const IconoAmigos = (p: P) => (
@@ -181,36 +183,6 @@ export function RamaCerezo({ className }: P) {
       <ellipse cx="44" cy="102" rx="3" ry="4.5" fill="#f2b8c3" transform="rotate(30 44 102)" opacity=".8" />
       <ellipse cx="96" cy="84" rx="2.6" ry="4" fill="#f2b8c3" transform="rotate(-20 96 84)" opacity=".7" />
       <ellipse cx="18" cy="96" rx="2.4" ry="3.6" fill="#f2b8c3" transform="rotate(60 18 96)" opacity=".6" />
-    </svg>
-  );
-}
-
-/** Silueta de Seúl con la Torre Namsan, para el encabezado de estadísticas. */
-export function SkylineSeul({ className }: P) {
-  return (
-    <svg viewBox="0 0 220 90" className={className} aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
-      <defs>
-        <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: "var(--rosa)", stopOpacity: 0 }} />
-          <stop offset="1" style={{ stopColor: "var(--rosa)", stopOpacity: 0.4 }} />
-        </linearGradient>
-      </defs>
-      <path d="M0 90V70c30-6 50-22 80-28s48 2 70-8 46-18 70-10v66z" fill="url(#cielo)" />
-      <path d="M60 90V64c24-4 40-16 62-20s40 0 54-6 30-10 44-4v56z" fill="#b98790" opacity=".35" />
-      <g fill="#7b5560" opacity=".55">
-        <rect x="147" y="18" width="3" height="28" />
-        <rect x="143" y="28" width="11" height="4" rx="2" />
-        <rect x="145.5" y="8" width="1.4" height="11" />
-        <path d="M140 46h17l4 6h-25z" />
-      </g>
-      <g fill="#a3757f" opacity=".45">
-        <rect x="20" y="72" width="8" height="18" />
-        <rect x="32" y="66" width="10" height="24" />
-        <rect x="46" y="74" width="7" height="16" />
-        <rect x="182" y="70" width="9" height="20" />
-        <rect x="195" y="64" width="8" height="26" />
-        <rect x="206" y="72" width="10" height="18" />
-      </g>
     </svg>
   );
 }

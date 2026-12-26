@@ -9,7 +9,7 @@ Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable
 - **Mi lista:** pestañas por estado, con orden (más recientes, A–Z, mi nota, puntaje de TMDB, más nuevos, los que agregué primero) y filtros por tipo y género. La lupa busca por título en toda la lista, y la pestaña **Mis actores** muestra a quienes sigo. Las series que estoy viendo muestran cuántos capítulos tengo pendientes y un botón **+ Cap. N** que marca el siguiente sin entrar a la ficha; en Para ver, lo que todavía no salió dice cuándo sale ("En 12 días", "Sale el 5 feb", con la fecha actual de TMDB); las vistas que vuelven dicen "Vuelve: T2 · fecha", y arriba aparece **Esta semana**: los capítulos que salen en los próximos 7 días de lo que estoy viendo o quiero ver. Si hoy sale un capítulo de algo que estoy viendo y no lo vi, la pestaña Mi lista de la barra de abajo muestra un puntito.
 - **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi. Con **Seguir** los marco como favoritos: sus títulos aparecen con ★ en Explorar.
 - **Amigos** (cuando hay alguien más anotado): qué está viendo cada persona, lo último que empezó, terminó o dejó, y su perfil con lo que le encantó y no vi, las notas de lo que vimos las dos personas y su lista. En la ficha se ve quién más la vio, su nota y su reseña. Todos ven lo de todos.
-- **Estadísticas:** de todo el tiempo o de un año: títulos vistos, horas vistas, géneros favoritos (con porcentaje), mi promedio contra el de TMDB, capítulos vistos, mes récord, **récords** (la serie que terminé más rápido, la más larga, la que más me duró y la película más larga; los de tiempo solo cuentan series con capítulos marcados en al menos 3 días distintos, para no contar las que cargué de una vez), actores más vistos y un gráfico **mes a mes** (horas vistas o títulos terminados; los 12 meses del año elegido o los últimos 12).
+- **Perfil:** mis mejores notas, mi gusto por género, cómo puntúo comparado con TMDB, dónde no coincido con la mayoría y los actores que más se repiten. Abajo, el tiempo, con selector de año: **mes a mes** (al tocar un mes aparece lo que terminé) y **récords** (los de tiempo solo cuentan series con capítulos marcados en al menos 3 días distintos). Lo que no tiene datos no se muestra. El engranaje lleva a Mi cuenta.
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
 - **Modo oscuro:** automático, sigue la configuración del iPhone.
 
@@ -38,7 +38,7 @@ src/
     lista/                Mi lista (con "Esta semana")
     amigos/, amigos/[id]  Lo que mira el resto, y el perfil de cada persona
     persona/[id]          Página de un actor o actriz
-    stats/                Estadísticas
+    perfil/               Mi perfil
     entrar/               Entrar, y crear la cuenta desde una invitación
     cuenta/               Mi cuenta: nombre, invitar, cerrar sesión
     manifest.ts           Manifest de la PWA
@@ -54,7 +54,8 @@ src/
   components/             Pantallas cliente (Explorar, capítulos, nota, etc.) e íconos
   lib/
     tmdb.ts               Cliente de TMDB (descubrir, buscar, ficha, temporadas)
-    biblioteca.ts         Mis datos en Postgres + estadísticas
+    biblioteca.ts         Mis datos en Postgres
+    perfil.ts             Mis gustos, mi tiempo y mis récords
     amigos.ts             Lo de las otras personas (solo lectura)
     semana.ts             Capítulos que salen esta semana
     paravos.ts            Recomendaciones "Para vos"

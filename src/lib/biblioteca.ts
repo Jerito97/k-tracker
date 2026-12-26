@@ -239,7 +239,11 @@ export async function listar(
     ? sql`(titulo ilike ${patron} or titulo_original ilike ${patron})`
     : sql`estado = ${estado}`;
   const orden = {
-    "": sql`coalesce(terminado_en, actualizado_en) desc`,
+    // Lo que estoy viendo va por el último capítulo que marqué: así, si alterno varias, arriba queda la última.
+    "":
+      estado === "viendo" && !q.trim()
+        ? sql`(select max(e.visto_en) from ${mis.episodios_vistos("e")} where media = 'tv' and e.tv_id = tmdb_id) desc nulls last, actualizado_en desc`
+        : sql`coalesce(terminado_en, actualizado_en) desc`,
     az: sql`lower(titulo) asc`,
     nota: sql`nota desc nulls last, puntaje_tmdb desc nulls last`,
     tmdb: sql`puntaje_tmdb desc nulls last`,
@@ -259,6 +263,16 @@ export async function listar(
       order by g`,
   ]);
   return { titulos: filas.map(aEntrada), generos: generos.map((r) => r.g) };
+}
+
+/** De las series que estoy viendo, la del último capítulo que marqué. */
+export async function ultimaQueVi(): Promise<number | null> {
+  const { sql, mis } = await mio();
+  const [f] = await sql<{ id: number }[]>`
+    select e.tv_id as id from ${mis.episodios_vistos("e")}
+    join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id and t.estado = 'viendo'
+    order by e.visto_en desc limit 1`;
+  return f?.id ?? null;
 }
 
 export async function contarPorEstado(): Promise<Record<Estado, number>> {
@@ -332,233 +346,4 @@ export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], 
         where usuario_id = ${yo} and tv_id = ${tvId} and temporada = ${e.temporada} and episodio = ${e.episodio}`;
     }
   }
-}
-
-/* ----------------------------------------------------------- estadísticas */
-
-export interface Stats {
-  vistas: { total: number; series: number; pelis: number };
-  capitulos: number;
-  /** Series distintas de las que vi capítulos en el período. */
-  seriesConCapitulos: number;
-  minutos: number;
-  /** Géneros con su porcentaje sobre el total, y el póster de mi título mejor puntuado de ese género. */
-  generos: { genero: string; cantidad: number; porcentaje: number; nota: number | null; poster: string | null }[];
-  promedio: { mio: number | null; tmdb: number | null; cantidad: number };
-  diferencias: { media: Media; id: number; titulo: string; poster: string | null; nota: number; tmdb: number }[];
-  /** Mes a mes: los 12 del año elegido, o los últimos 12 si es "todo el tiempo". */
-  porMes: { mes: string; minutos: number; titulos: number }[];
-  /** Años con actividad, para el selector de período. */
-  anios: number[];
-  /** El mes con más horas vistas. */
-  mesRecord: { mes: string; minutos: number } | null;
-  actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
-  records: Records;
-}
-
-export interface MarcaRecord {
-  media: Media;
-  id: number;
-  titulo: string;
-  poster: string | null;
-  /** Capítulos, minutos o días, según el récord. */
-  capitulos: number;
-  minutos: number;
-  dias: number;
-}
-
-export interface Records {
-  /** La serie que terminé en menos días. */
-  rapida: MarcaRecord | null;
-  /** La que más me duró de principio a fin. */
-  lenta: MarcaRecord | null;
-  /** La serie con más capítulos vistos. */
-  larga: MarcaRecord | null;
-  /** La película más larga. */
-  peli: MarcaRecord | null;
-}
-
-/**
- * Para los récords de tiempo solo cuentan las series con capítulos marcados en
- * al menos 3 días distintos: las que cargué de una vez (ya vistas antes) no
- * dicen nada sobre cuánto tardé.
- */
-const DIAS_MINIMOS_RECORD = 3;
-
-
-/**
- * Estadísticas de todo el tiempo o de un año.
- * Con año: cuenta lo que terminé ese año y los capítulos que vi ese año.
- * Sin año: lo terminado, y para géneros también lo que estoy viendo.
- */
-/** Los 12 meses (YYYY-MM) del gráfico: los del año pedido, o los últimos 12 hasta este mes. */
-function rangoMeses(anio?: number): string[] {
-  const dosDigitos = (n: number) => String(n).padStart(2, "0");
-  if (anio) return Array.from({ length: 12 }, (_, i) => `${anio}-${dosDigitos(i + 1)}`);
-  const [a, m] = hoy().split("-").map(Number);
-  return Array.from({ length: 12 }, (_, i) => {
-    const total = a * 12 + (m - 1) - (11 - i);
-    return `${Math.floor(total / 12)}-${dosDigitos((total % 12) + 1)}`;
-  });
-}
-
-export async function getStats(anio?: number): Promise<Stats> {
-  const { sql, mis } = await mio();
-  type Fragmento = any; // fragmento SQL de postgres.js (los tipos genéricos no lo aceptan bien)
-  const enAnio = (col: Fragmento) =>
-    anio ? sql`and extract(year from ${col} at time zone ${TZ}) = ${anio}` : sql``;
-  const terminado = () => sql`terminado_en`;
-  const fechaNota = () => sql`coalesce(terminado_en, actualizado_en)`;
-  const generoEstados = anio ? sql`estado = 'vista'` : sql`estado in ('vista', 'viendo')`;
-
-  // No la espero: si faltan repartos se completan en segundo plano y aparecen
-  // en "actores más vistos" la próxima vez, sin demorar esta carga.
-  void completarReparto().catch(() => {});
-
-  const mesesDelGrafico = rangoMeses(anio);
-  const desde = mesesDelGrafico[0];
-  const hasta = mesesDelGrafico[mesesDelGrafico.length - 1];
-
-  const [vistas, minutosPelis, episodios, generos, promedio, diferencias, anios, meses, actores, minutosMes, titulosMes, seriesRecord, peliRecord] = await Promise.all([
-    sql<{ media: Media; n: number }[]>`
-      select media, count(*)::int as n from ${mis.titulos()}
-      where estado = 'vista' ${enAnio(terminado())} group by media`,
-    sql<{ m: number }[]>`
-      select coalesce(sum(duracion), 0)::int as m from ${mis.titulos()}
-      where media = 'movie' and estado = 'vista' ${enAnio(terminado())}`,
-    sql<{ n: number; m: number; series: number }[]>`
-      select count(*)::int as n, coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as m,
-        count(distinct e.tv_id)::int as series
-      from ${mis.episodios_vistos("e")}
-      left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
-      where true ${enAnio(sql`e.visto_en`)}`,
-    sql<{ genero: string; cantidad: number; total: number; nota: number | null; poster: string | null }[]>`
-      select g as genero,
-             count(*)::int as cantidad,
-             (sum(count(*)) over ())::int as total,
-             round(avg(nota)::numeric, 1)::float as nota,
-             (array_agg(poster order by nota desc nulls last, actualizado_en desc) filter (where poster is not null))[1] as poster
-      from ${mis.titulos()}, unnest(generos) as g
-      where ${generoEstados} ${enAnio(fechaNota())}
-      group by g order by cantidad desc, nota desc nulls last limit 8`,
-    sql<{ mio: number | null; tmdb: number | null; n: number }[]>`
-      select round(avg(nota)::numeric, 1)::float as mio,
-             round(avg(puntaje_tmdb)::numeric, 1)::float as tmdb,
-             count(*)::int as n
-      from ${mis.titulos()} where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}`,
-    sql<{ media: Media; tmdb_id: number; titulo: string; poster: string | null; nota: number; puntaje_tmdb: number }[]>`
-      select media, tmdb_id, titulo, poster, nota, puntaje_tmdb from ${mis.titulos()}
-      where nota is not null and puntaje_tmdb is not null ${enAnio(fechaNota())}
-      order by abs(nota - puntaje_tmdb) desc limit 3`,
-    sql<{ anio: number }[]>`
-      select distinct extract(year from f at time zone ${TZ})::int as anio from (
-        select terminado_en as f from ${mis.titulos()} where terminado_en is not null
-        union all select visto_en from ${mis.episodios_vistos()}
-      ) x order by anio desc`,
-    sql<{ mes: string; minutos: number }[]>`
-      select mes, sum(m)::int as minutos from (
-        select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes,
-               coalesce(e.duracion, t.duracion, 60) as m, e.visto_en as f
-        from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
-        union all
-        select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0), terminado_en
-        from ${mis.titulos()} where media = 'movie' and estado = 'vista' and terminado_en is not null
-      ) x where true ${enAnio(sql`f`)}
-      group by mes order by minutos desc limit 1`,
-    sql<{ id: number; nombre: string; foto: string | null; cantidad: number }[]>`
-      select (a->>'id')::int as id, max(a->>'nombre') as nombre, max(a->>'foto') as foto, count(*)::int as cantidad
-      from ${mis.titulos()}, jsonb_array_elements(coalesce(reparto, '[]'::jsonb)) as a
-      where ${generoEstados} ${enAnio(fechaNota())}
-      group by (a->>'id')::int
-      having count(*) > 1
-      order by cantidad desc, nombre limit 5`,
-    sql<{ mes: string; minutos: number }[]>`
-      select mes, sum(m)::int as minutos from (
-        select to_char(e.visto_en at time zone ${TZ}, 'YYYY-MM') as mes, coalesce(e.duracion, t.duracion, 60) as m
-        from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
-        union all
-        select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM'), coalesce(duracion, 0)
-        from ${mis.titulos()} where media = 'movie' and estado = 'vista' and terminado_en is not null
-      ) x where mes between ${desde} and ${hasta}
-      group by mes`,
-    sql<{ mes: string; n: number }[]>`
-      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') as mes, count(*)::int as n
-      from ${mis.titulos()} where estado = 'vista' and terminado_en is not null
-        and to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta}
-      group by mes`,
-    sql<{ tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[]>`
-      select t.tmdb_id, t.titulo, t.poster,
-        count(*)::int as caps,
-        coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as minutos,
-        count(distinct (e.visto_en at time zone ${TZ})::date)::int as dias_distintos,
-        ((max(e.visto_en at time zone ${TZ}))::date - (min(e.visto_en at time zone ${TZ}))::date + 1)::int as dias
-      from ${mis.titulos("t")} join ${mis.episodios_vistos("e")} on e.tv_id = t.tmdb_id
-      where t.media = 'tv' and t.estado = 'vista' ${enAnio(sql`t.terminado_en`)}
-      group by t.tmdb_id, t.titulo, t.poster`,
-    sql<{ tmdb_id: number; titulo: string; poster: string | null; duracion: number }[]>`
-      select tmdb_id, titulo, poster, duracion from ${mis.titulos()}
-      where media = 'movie' and estado = 'vista' and duracion is not null ${enAnio(terminado())}
-      order by duracion desc limit 1`,
-  ]);
-  const minPorMes = new Map(minutosMes.map((m) => [m.mes, m.minutos]));
-  const titPorMes = new Map(titulosMes.map((m) => [m.mes, m.n]));
-
-  const series = vistas.find((v) => v.media === "tv")?.n ?? 0;
-  const pelis = vistas.find((v) => v.media === "movie")?.n ?? 0;
-
-  return {
-    vistas: { total: series + pelis, series, pelis },
-    capitulos: episodios[0]?.n ?? 0,
-    seriesConCapitulos: episodios[0]?.series ?? 0,
-    minutos: (minutosPelis[0]?.m ?? 0) + (episodios[0]?.m ?? 0),
-    generos: generos.map((g) => ({
-      genero: g.genero,
-      cantidad: g.cantidad,
-      porcentaje: g.total > 0 ? Math.round((g.cantidad / g.total) * 100) : 0,
-      nota: g.nota,
-      poster: g.poster,
-    })),
-    promedio: { mio: promedio[0]?.mio ?? null, tmdb: promedio[0]?.tmdb ?? null, cantidad: promedio[0]?.n ?? 0 },
-    diferencias: diferencias.map((d) => ({
-      media: d.media,
-      id: d.tmdb_id,
-      titulo: d.titulo,
-      poster: d.poster,
-      nota: d.nota,
-      tmdb: d.puntaje_tmdb,
-    })),
-    porMes: mesesDelGrafico.map((mes) => ({ mes, minutos: minPorMes.get(mes) ?? 0, titulos: titPorMes.get(mes) ?? 0 })),
-    anios: anios.map((a) => a.anio),
-    mesRecord: meses[0] && meses[0].minutos > 0 ? meses[0] : null,
-    actores,
-    records: armarRecords(seriesRecord, peliRecord[0] ?? null),
-  };
-}
-
-function armarRecords(
-  series: { tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[],
-  peli: { tmdb_id: number; titulo: string; poster: string | null; duracion: number } | null,
-): Records {
-  const aRecord = (s: (typeof series)[number]): MarcaRecord => ({
-    media: "tv",
-    id: s.tmdb_id,
-    titulo: s.titulo,
-    poster: s.poster,
-    capitulos: s.caps,
-    minutos: s.minutos,
-    dias: s.dias,
-  });
-  const conTiempo = series.filter((s) => s.dias_distintos >= DIAS_MINIMOS_RECORD);
-  const rapida = [...conTiempo].sort((a, b) => a.dias - b.dias || b.caps - a.caps)[0];
-  const lenta = [...conTiempo].sort((a, b) => b.dias - a.dias || b.caps - a.caps)[0];
-  const larga = [...series].sort((a, b) => b.caps - a.caps || b.minutos - a.minutos)[0];
-  return {
-    rapida: rapida ? aRecord(rapida) : null,
-    // Si hay una sola serie con fechas, la más rápida y la más lenta serían la misma.
-    lenta: lenta && lenta !== rapida ? aRecord(lenta) : null,
-    larga: larga ? aRecord(larga) : null,
-    peli: peli
-      ? { media: "movie", id: peli.tmdb_id, titulo: peli.titulo, poster: peli.poster, capitulos: 0, minutos: peli.duracion, dias: 0 }
-      : null,
-  };
 }

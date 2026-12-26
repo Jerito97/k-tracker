@@ -30,20 +30,6 @@ export function ListaCargando() {
   );
 }
 
-export function StatsCargando() {
-  return (
-    <div aria-busy="true">
-      <header className="stats-header">
-        <h1 className="stats-h">Estadísticas</h1>
-      </header>
-      <main className="stats">
-        <div className="esqueleto esqueleto-numero" />
-        <div className="esqueleto esqueleto-grafico" />
-      </main>
-    </div>
-  );
-}
-
 export function AmigosCargando() {
   return (
     <div aria-busy="true">

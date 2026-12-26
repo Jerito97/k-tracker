@@ -73,7 +73,7 @@ export function FilaLista({
   );
 }
 
-/** Lo primero de Viendo: lo que sale hoy o, si no hay nada, lo último que vengo mirando. */
+/** Lo primero de Viendo: la última que vi. Si estoy al día, va sin botón de marcar. */
 export function TarjetaPrincipal({
   t,
   fondo,
@@ -83,7 +83,7 @@ export function TarjetaPrincipal({
   t: Item;
   fondo: string | null;
   aviso: string;
-  siguiente: Siguiente;
+  siguiente: Siguiente | null;
 }) {
   const src = fondo ? tamano(fondo, "w780") : tamano(t.poster, "w500");
   return (
@@ -94,13 +94,15 @@ export function TarjetaPrincipal({
         <span className="principal-aviso">{aviso}</span>
         <h2 className="principal-titulo">{t.titulo}</h2>
       </Link>
-      <BotonSiguiente
-        key={`${siguiente.temporada}-${siguiente.episodio}`}
-        tvId={t.id}
-        temporada={siguiente.temporada}
-        episodio={siguiente.episodio}
-        grande
-      />
+      {siguiente && (
+        <BotonSiguiente
+          key={`${siguiente.temporada}-${siguiente.episodio}`}
+          tvId={t.id}
+          temporada={siguiente.temporada}
+          episodio={siguiente.episodio}
+          grande
+        />
+      )}
     </section>
   );
 }
