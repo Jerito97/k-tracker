@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { GraficoMeses } from "@/components/GraficoMeses";
+import { Estante } from "@/components/Estante";
 import { IconoAjustes } from "@/components/Iconos";
 import { MejoresNotas, PortadaPerfil } from "@/components/PerfilPartes";
 import { hrefTitulo } from "@/components/PosterCard";
-import { SelectorPeriodo } from "@/components/SelectorPeriodo";
-import { decimal } from "@/lib/fechas";
+import { decimal, hoy } from "@/lib/fechas";
 import { tamano } from "@/lib/imagenes";
-import { getGustos, getTiempo, type ConNota, type Gustos, type TituloPerfil } from "@/lib/perfil";
+import { getEstante, getGustos, getResumen, type ConNota, type Gustos, type TituloPerfil } from "@/lib/perfil";
 import { pedirUsuario } from "@/lib/usuario";
 
 export const dynamic = "force-dynamic";
@@ -14,28 +13,25 @@ export const dynamic = "force-dynamic";
 /** Con menos notas que esto, "cómo puntuás" no dice nada. */
 const MINIMO_NOTAS = 3;
 
-export default async function Perfil({ searchParams }: { searchParams: { periodo?: string } }) {
+export default async function Perfil({ searchParams }: { searchParams: { ver?: string } }) {
   await pedirUsuario("/perfil");
-  const pedido = Number(searchParams.periodo);
-  const periodo = Number.isInteger(pedido) && pedido > 1900 && pedido < 2200 ? pedido : null;
-  const [g, t] = await Promise.all([getGustos(), getTiempo(periodo ?? undefined)]);
-  const anios = periodo && !t.anios.includes(periodo) ? [periodo, ...t.anios] : t.anios;
-  const cuantasNotas = g.notas.reduce((a, b) => a + b, 0);
-  const vacio = t.minutos === 0 && g.generos.length === 0 && cuantasNotas === 0;
-  const { rapida, larga, lenta, peli } = t.records;
+  const verGusto = searchParams.ver === "gusto";
+  const [r, contenido] = await Promise.all([getResumen(), verGusto ? MiGusto() : LoQueVi()]);
 
   return (
     <main className="perfil">
       <PortadaPerfil
-        nombre={g.nombre}
-        posters={g.posters}
+        nombre={r.nombre}
+        posters={[]}
         linea={
-          t.titulos === 0
-            ? "Todavía no marcaste nada"
-            : <>
-                <b className="perfil-horas">{horas(t.minutos)}</b> entre {t.titulos}{" "}
-                {t.titulos === 1 ? "título" : "series y películas"}
-              </>
+          r.titulos === 0 ? (
+            "Todavía no marcaste nada"
+          ) : (
+            <>
+              <b className="perfil-horas">{horas(r.minutos)}</b> entre {r.titulos}{" "}
+              {r.titulos === 1 ? "título" : "series y películas"}
+            </>
+          )
         }
         boton={
           <Link href="/cuenta" className="hero-boton perfil-ajustes" aria-label="Mi cuenta">
@@ -43,13 +39,43 @@ export default async function Perfil({ searchParams }: { searchParams: { periodo
           </Link>
         }
       />
+      <nav className="pestanas perfil-pestanas" aria-label="Secciones del perfil">
+        <Pestana href="/perfil" on={!verGusto}>
+          Lo que vi
+        </Pestana>
+        <Pestana href="/perfil?ver=gusto" on={verGusto}>
+          Mi gusto
+        </Pestana>
+      </nav>
+      {contenido}
+    </main>
+  );
+}
 
-      {vacio && (
-        <p className="vacio">
-          Cuando marques lo que vas viendo y le pongas nota, acá se arma tu perfil: tus mejores notas, tus géneros y tus actores.
-        </p>
-      )}
+function Pestana({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={`pestana${on ? " on" : ""}`} aria-current={on ? "page" : undefined} replace scroll={false}>
+      {children}
+    </Link>
+  );
+}
 
+async function LoQueVi() {
+  const titulos = await getEstante();
+  if (titulos.length === 0)
+    return <p className="vacio">Cuando termines algo y lo marques como Vista, aparece acá, en el mes en que lo terminaste.</p>;
+  return <Estante titulos={titulos} hoy={hoy()} />;
+}
+
+async function MiGusto() {
+  const g = await getGustos();
+  const cuantasNotas = g.notas.reduce((a, b) => a + b, 0);
+  const { larga, peli } = g.records;
+  if (g.generos.length === 0 && cuantasNotas === 0)
+    return <p className="vacio">Cuando marques lo que vas viendo y le pongas nota, acá aparecen tus géneros, tus notas y tus actores.</p>;
+
+  return (
+    <>
       <MejoresNotas titulo="Tus mejores notas" mejores={g.mejores} />
 
       {g.generos.length > 0 && (
@@ -102,32 +128,16 @@ export default async function Perfil({ searchParams }: { searchParams: { periodo
         </section>
       )}
 
-      {t.anios.length > 0 && (
+      {(larga || peli) && (
         <section>
-          <div className="perfil-tiempo">
-            <h2 className="seccion-h">Mes a mes</h2>
-            <SelectorPeriodo anios={anios} actual={periodo} />
-          </div>
-          {t.porMes.some((m) => m.minutos > 0 || m.terminados.length > 0) ? (
-            <GraficoMeses key={periodo ?? "todo"} meses={t.porMes} ultimos12={!periodo} />
-          ) : (
-            <p className="perfil-frase">{periodo ? `No hay nada marcado en ${periodo}.` : "Nada en los últimos 12 meses."}</p>
-          )}
-        </section>
-      )}
-
-      {(rapida || larga || lenta || peli) && (
-        <section>
-          <h2 className="seccion-h">Récords{periodo ? ` de ${periodo}` : ""}</h2>
+          <h2 className="seccion-h">Récords</h2>
           <ul className="amigo-lista perfil-lista">
-            {rapida && <Record t={rapida} etiqueta={`La más rápida, ${rapida.capitulos} capítulos`} valor={lapso(rapida.dias)} />}
-            {lenta && <Record t={lenta} etiqueta="La que más te duró" valor={lapso(lenta.dias)} />}
             {larga && <Record t={larga} etiqueta={`La más larga, ${larga.capitulos} capítulos`} valor={horas(larga.minutos)} />}
             {peli && <Record t={peli} etiqueta="La peli más larga" valor={duracionPeli(peli.minutos)} />}
           </ul>
         </section>
       )}
-    </main>
+    </>
   );
 }
 
@@ -144,15 +154,6 @@ function duracionPeli(minutos: number) {
   const h = Math.floor(minutos / 60);
   const m = minutos % 60;
   return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
-
-/** "6 días", "3 semanas", "7 meses". */
-function lapso(dias: number) {
-  if (dias === 1) return "1 día";
-  if (dias < 21) return `${dias} días`;
-  if (dias < 60) return `${Math.round(dias / 7)} semanas`;
-  const meses = Math.round(dias / 30);
-  return meses < 24 ? `${meses} meses` : `${(dias / 365).toLocaleString("es-AR", { maximumFractionDigits: 1 })} años`;
 }
 
 function contraTmdb({ mio, tmdb }: { mio: number; tmdb: number }) {

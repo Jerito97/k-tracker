@@ -1,10 +1,9 @@
 import "server-only";
 import { completarReparto } from "./biblioteca";
-import { hoy } from "./fechas";
 import { mio } from "./mio";
 import type { Media } from "./types";
 
-/* Lo que muestra mi perfil: mis gustos (de siempre) y mi tiempo (de siempre o de un año). */
+/* Lo que muestra mi perfil: el estante con lo que terminé, y mis gustos. */
 
 const TZ = "America/Argentina/Buenos_Aires";
 
@@ -42,8 +41,6 @@ export interface Genero {
 }
 
 export interface Gustos {
-  nombre: string;
-  posters: string[];
   mejores: ConNota[];
   generos: Genero[];
   /** El que más veo y el que mejor puntúo, sin contar "Drama": casi todo lleva ese género. */
@@ -57,6 +54,7 @@ export interface Gustos {
   masQueElResto: (ConNota & { tmdb: number }) | null;
   menosQueElResto: (ConNota & { tmdb: number }) | null;
   actores: { id: number; nombre: string; foto: string | null; cantidad: number }[];
+  records: Records;
 }
 
 const media = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length;
@@ -64,12 +62,11 @@ const media = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length;
 const MINIMO_POR_GENERO = 3;
 
 export async function getGustos(): Promise<Gustos> {
-  const { sql, mis, yo } = await mio();
+  const { sql, mis } = await mio();
   // No lo espero: si faltan repartos se completan en segundo plano y aparecen la próxima vez.
   void completarReparto().catch(() => {});
 
-  const [[u], filas] = await Promise.all([
-    sql<{ nombre: string }[]>`select nombre from usuarios where id = ${yo}`,
+  const [filas, records] = await Promise.all([
     sql<
       {
         media: Media; tmdb_id: number; titulo: string; poster: string | null; nota: number | null; tmdb: number | null;
@@ -81,6 +78,7 @@ export async function getGustos(): Promise<Gustos> {
       from ${mis.titulos()}
       where estado in ('vista', 'viendo') or nota is not null
       order by coalesce(terminado_en, actualizado_en) desc`,
+    getRecords(),
   ]);
   const titulos = filas.map((f) => ({ ...f, id: f.tmdb_id }));
   const miradas = titulos.filter((t) => t.mirada);
@@ -123,8 +121,6 @@ export async function getGustos(): Promise<Gustos> {
     .sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre));
 
   return {
-    nombre: u.nombre,
-    posters: mosaico(miradas, mejores),
     mejores,
     generos: generos.slice(0, 6).map(({ genero, cantidad, nota }) => ({ genero, cantidad, nota })),
     masVisto: otros[0]?.genero ?? null,
@@ -138,154 +134,70 @@ export async function getGustos(): Promise<Gustos> {
     menosQueElResto: ultima && ultima.tmdb - ultima.nota >= 1 ? ultima : null,
     // Filas completas de a 3.
     actores: repetidos.slice(0, repetidos.length >= 6 ? 6 : 3),
+    records,
   };
 }
 
-/* ------------------------------------------------------------------ tiempo */
+/* ---------------------------------------------------------------- récords */
 
-export interface MarcaRecord {
-  media: Media;
-  id: number;
-  titulo: string;
-  poster: string | null;
-  /** Capítulos, minutos o días, según el récord. */
-  capitulos: number;
-  minutos: number;
-  dias: number;
-}
-
+/* Sin récords de velocidad: la fecha de un capítulo es la del día en que lo marqué, no la del día en que lo vi. */
 export interface Records {
-  /** La serie que terminé en menos días. */
-  rapida: MarcaRecord | null;
-  /** La que más me duró de principio a fin. */
-  lenta: MarcaRecord | null;
   /** La serie con más capítulos vistos. */
-  larga: MarcaRecord | null;
+  larga: (TituloPerfil & { capitulos: number; minutos: number }) | null;
   /** La película más larga. */
-  peli: MarcaRecord | null;
+  peli: (TituloPerfil & { minutos: number }) | null;
 }
 
-/**
- * Para los récords de tiempo solo cuentan las series con capítulos marcados en
- * al menos 3 días distintos: las que cargué de una vez (ya vistas antes) no
- * dicen nada sobre cuánto tardé.
- */
-const DIAS_MINIMOS_RECORD = 3;
-
-export interface MesPerfil {
-  mes: string; // YYYY-MM
-  minutos: number;
-  terminados: TituloPerfil[];
-}
-
-export interface Tiempo {
-  /** De siempre, aunque se pida un año. */
-  minutos: number;
-  titulos: number;
-  /** Los 12 meses del año pedido, o los últimos 12. */
-  porMes: MesPerfil[];
-  /** Años con actividad, para el selector. */
-  anios: number[];
-  records: Records;
-}
-
-/** Los 12 meses (YYYY-MM) del gráfico: los del año pedido, o los últimos 12 hasta este mes. */
-function rangoMeses(anio?: number): string[] {
-  const dosDigitos = (n: number) => String(n).padStart(2, "0");
-  if (anio) return Array.from({ length: 12 }, (_, i) => `${anio}-${dosDigitos(i + 1)}`);
-  const [a, m] = hoy().split("-").map(Number);
-  return Array.from({ length: 12 }, (_, i) => {
-    const total = a * 12 + (m - 1) - (11 - i);
-    return `${Math.floor(total / 12)}-${dosDigitos((total % 12) + 1)}`;
-  });
-}
-
-export async function getTiempo(anio?: number): Promise<Tiempo> {
+async function getRecords(): Promise<Records> {
   const { sql, mis } = await mio();
-  const enAnio = anio ? sql`and extract(year from t.terminado_en at time zone ${TZ}) = ${anio}` : sql``;
-  const meses = rangoMeses(anio);
-  const desde = meses[0];
-  const hasta = meses[meses.length - 1];
-  // Cada rato mirado: un capítulo marcado o una película terminada.
-  const ratos = sql`(
-    select 'tv' as media, e.tv_id as id, e.visto_en as cuando, coalesce(e.duracion, t.duracion, 60) as m
-    from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
-    union all
-    select 'movie', tmdb_id, terminado_en, coalesce(duracion, 0)
-    from ${mis.titulos()} where media = 'movie' and estado = 'vista'
-  ) as r`;
-
-  const [[total], minutosMes, terminados, anios, seriesRecord, peliRecord] = await Promise.all([
-    sql<{ minutos: number; titulos: number }[]>`
-      select coalesce(sum(m), 0)::int as minutos, count(distinct (media, id))::int as titulos from ${ratos}`,
-    sql<{ mes: string; minutos: number }[]>`
-      select to_char(cuando at time zone ${TZ}, 'YYYY-MM') as mes, sum(m)::int as minutos from ${ratos}
-      where to_char(cuando at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta} group by 1`,
-    sql<{ mes: string; media: Media; tmdb_id: number; titulo: string; poster: string | null }[]>`
-      select to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') as mes, media, tmdb_id, titulo, poster
-      from ${mis.titulos()} where estado = 'vista'
-        and to_char(terminado_en at time zone ${TZ}, 'YYYY-MM') between ${desde} and ${hasta}
-      order by terminado_en desc`,
-    sql<{ anio: number }[]>`
-      select distinct extract(year from f at time zone ${TZ})::int as anio from (
-        select terminado_en as f from ${mis.titulos()} where terminado_en is not null
-        union all select visto_en from ${mis.episodios_vistos()}
-      ) x order by anio desc`,
-    sql<{ tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[]>`
-      select t.tmdb_id, t.titulo, t.poster,
-        count(*)::int as caps,
-        coalesce(sum(coalesce(e.duracion, t.duracion, 60)), 0)::int as minutos,
-        count(distinct (e.visto_en at time zone ${TZ})::date)::int as dias_distintos,
-        ((max(e.visto_en at time zone ${TZ}))::date - (min(e.visto_en at time zone ${TZ}))::date + 1)::int as dias
-      from ${mis.titulos("t")} join ${mis.episodios_vistos("e")} on e.tv_id = t.tmdb_id
-      where t.media = 'tv' and t.estado = 'vista' ${enAnio}
-      group by t.tmdb_id, t.titulo, t.poster`,
-    sql<{ tmdb_id: number; titulo: string; poster: string | null; duracion: number }[]>`
-      select tmdb_id, titulo, poster, duracion from ${mis.titulos("t")}
-      where media = 'movie' and estado = 'vista' and duracion is not null ${enAnio}
+  const [[larga], [peli]] = await Promise.all([
+    sql<(TituloPerfil & { capitulos: number; minutos: number })[]>`
+      select t.media, t.tmdb_id as id, t.titulo, t.poster,
+        coalesce(nullif(count(e.tv_id), 0), t.total_episodios, 0)::int as capitulos,
+        coalesce(sum(coalesce(e.duracion, t.duracion, 60)) filter (where e.tv_id is not null),
+          t.total_episodios * coalesce(t.duracion, 60), 0)::int as minutos
+      from ${mis.titulos("t")} left join ${mis.episodios_vistos("e")} on e.tv_id = t.tmdb_id
+      where t.media = 'tv' and t.estado = 'vista'
+      group by t.media, t.tmdb_id, t.titulo, t.poster, t.total_episodios, t.duracion
+      order by capitulos desc, minutos desc limit 1`,
+    sql<(TituloPerfil & { minutos: number })[]>`
+      select media, tmdb_id as id, titulo, poster, duracion as minutos from ${mis.titulos()}
+      where media = 'movie' and estado = 'vista' and duracion is not null
       order by duracion desc limit 1`,
   ]);
-
-  const min = new Map(minutosMes.map((m) => [m.mes, m.minutos]));
-  return {
-    minutos: total.minutos,
-    titulos: total.titulos,
-    porMes: meses.map((mes) => ({
-      mes,
-      minutos: min.get(mes) ?? 0,
-      terminados: terminados
-        .filter((t) => t.mes === mes)
-        .map((t) => ({ media: t.media, id: t.tmdb_id, titulo: t.titulo, poster: t.poster })),
-    })),
-    anios: anios.map((a) => a.anio),
-    records: armarRecords(seriesRecord, peliRecord[0] ?? null),
-  };
+  return { larga: larga?.capitulos ? larga : null, peli: peli ?? null };
 }
 
-function armarRecords(
-  series: { tmdb_id: number; titulo: string; poster: string | null; caps: number; minutos: number; dias_distintos: number; dias: number }[],
-  peli: { tmdb_id: number; titulo: string; poster: string | null; duracion: number } | null,
-): Records {
-  const aRecord = (s: (typeof series)[number]): MarcaRecord => ({
-    media: "tv",
-    id: s.tmdb_id,
-    titulo: s.titulo,
-    poster: s.poster,
-    capitulos: s.caps,
-    minutos: s.minutos,
-    dias: s.dias,
-  });
-  const conTiempo = series.filter((s) => s.dias_distintos >= DIAS_MINIMOS_RECORD);
-  const rapida = [...conTiempo].sort((a, b) => a.dias - b.dias || b.caps - a.caps)[0];
-  const lenta = [...conTiempo].sort((a, b) => b.dias - a.dias || b.caps - a.caps)[0];
-  const larga = [...series].sort((a, b) => b.caps - a.caps || b.minutos - a.minutos)[0];
-  return {
-    rapida: rapida ? aRecord(rapida) : null,
-    // Si hay una sola serie con fechas, la más rápida y la más lenta serían la misma.
-    lenta: lenta && lenta !== rapida ? aRecord(lenta) : null,
-    larga: larga ? aRecord(larga) : null,
-    peli: peli
-      ? { media: "movie", id: peli.tmdb_id, titulo: peli.titulo, poster: peli.poster, capitulos: 0, minutos: peli.duracion, dias: 0 }
-      : null,
-  };
+/* ---------------------------------------------------------------- estante */
+
+/** Arriba de todo: quién soy y cuánto miré en total. */
+export async function getResumen(): Promise<{ nombre: string; minutos: number; titulos: number }> {
+  const { sql, mis, yo } = await mio();
+  const [r] = await sql<{ nombre: string; minutos: number; titulos: number }[]>`
+    select (select nombre from usuarios where id = ${yo}) as nombre,
+      coalesce(sum(m), 0)::int as minutos, count(distinct (media, id))::int as titulos
+    from (
+      select 'tv' as media, e.tv_id as id, coalesce(e.duracion, t.duracion, 60) as m
+      from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
+      union all
+      select 'movie', tmdb_id, coalesce(duracion, 0) from ${mis.titulos()} where media = 'movie' and estado = 'vista'
+      union all
+      -- Las que marqué como Vista sin ir capítulo por capítulo: la serie entera.
+      select 'tv', t.tmdb_id, coalesce(t.total_episodios, 0) * coalesce(t.duracion, 60) from ${mis.titulos("t")}
+      where t.media = 'tv' and t.estado = 'vista'
+        and not exists (select 1 from ${mis.episodios_vistos("e")} where e.tv_id = t.tmdb_id)
+    ) as r`;
+  return r;
+}
+
+export type Terminado = TituloPerfil & { nota: number | null; /** YYYY-MM-DD */ dia: string | null };
+
+/** Todo lo que terminé, de lo más reciente a lo más viejo. */
+export async function getEstante(): Promise<Terminado[]> {
+  const { sql, mis } = await mio();
+  const filas = await sql<Terminado[]>`
+    select media, tmdb_id as id, titulo, poster, nota, to_char(terminado_en at time zone ${TZ}, 'YYYY-MM-DD') as dia
+    from ${mis.titulos()} where estado = 'vista'
+    order by terminado_en desc nulls last`;
+  return [...filas];
 }
