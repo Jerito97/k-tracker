@@ -11,6 +11,12 @@ import { errorJson } from "../../_util";
 const C = { vino: "#5b1a30", papel: "#fdf7ee", tinta: "#2b1520", suave: "#7a5f66", acento: "#b8375a", linea: "#cdb9b4" };
 const DIENTES = 24;
 const ANCHO_PAPEL = 864;
+/** Los pósters van enteros: el 1 adelante, el 2 y el 3 atrás. De atrás para adelante, porque se dibujan en ese orden. */
+const LUGARES = [
+  { puesto: 2, ancho: 260, x: 528, y: 104, giro: 8 },
+  { puesto: 1, ancho: 260, x: 76, y: 104, giro: -8 },
+  { puesto: 0, ancho: 330, x: 267, y: 46, giro: 0 },
+];
 
 export async function GET(_req: Request, { params }: { params: { anio: string } }) {
   if (!/^(19|20)\d{2}$/.test(params.anio)) return NextResponse.json({ error: "Año inválido." }, { status: 400 });
@@ -32,8 +38,10 @@ export async function GET(_req: Request, { params }: { params: { anio: string } 
   const datos = [r.nombre, ...r.top.map((t) => t.titulo), ...filas.flat(), r.tipo.nombre, fechaCorta(hoy())].join(" ");
   const ko = `${r.anio}년 결산 라면 또 오세요 ${r.tipo.ko}`;
 
-  const [poster, serif, italica, texto, krNegrita] = await Promise.all([
-    imagenComoDataUrl(tamano(r.top[0]?.poster ?? r.posters[0] ?? null, "w780")),
+  const portadas = [...new Set([...r.top.map((t) => t.poster), ...r.posters])].filter((x): x is string => !!x).slice(0, 3);
+
+  const [pedidas, serif, italica, texto, krNegrita] = await Promise.all([
+    Promise.all(portadas.map((x) => imagenComoDataUrl(tamano(x, "w500")))),
     fuente("Cormorant Garamond", 700, `${fijo} ${datos}`),
     fuente("Cormorant Garamond", 600, "Ramyeon", true),
     fuente("Noto Serif KR", 500, `${fijo} ${datos} ${ko}`),
@@ -45,6 +53,7 @@ export async function GET(_req: Request, { params }: { params: { anio: string } 
     texto && { name: "NotoKR", data: texto, weight: 500 as const, style: "normal" as const },
     krNegrita && { name: "NotoKR", data: krNegrita, weight: 700 as const, style: "normal" as const },
   ].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 500 | 600 | 700; style: "normal" | "italic" }[];
+  const fotos = pedidas.filter((x): x is string => !!x);
   const display = serif ? "Cormorant" : "serif";
 
   const linea = <div style={{ display: "flex", width: "100%", margin: "26px 0", borderTop: `4px dashed ${C.linea}` }} />;
@@ -69,10 +78,27 @@ export async function GET(_req: Request, { params }: { params: { anio: string } 
     >
       <div style={{ display: "flex", flexDirection: "column", width: ANCHO_PAPEL, transform: "rotate(-1.6deg)" }}>
         <div style={{ display: "flex", flexDirection: "column", width: ANCHO_PAPEL, backgroundColor: C.papel, borderRadius: "14px 14px 0 0" }}>
-          {poster && (
-            <div style={{ display: "flex", width: ANCHO_PAPEL, height: 520, overflow: "hidden", borderRadius: "14px 14px 0 0" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={poster} alt="" width={ANCHO_PAPEL} height={520} style={{ objectFit: "cover", objectPosition: "center 20%" }} />
+          {fotos.length > 0 && (
+            <div style={{ display: "flex", position: "relative", width: ANCHO_PAPEL, height: 541 }}>
+              {LUGARES.filter((l) => fotos[l.puesto]).map((l) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={l.puesto}
+                  src={fotos[l.puesto]}
+                  alt=""
+                  width={l.ancho}
+                  height={l.ancho * 1.5}
+                  style={{
+                    position: "absolute",
+                    left: l.x,
+                    top: l.y,
+                    borderRadius: 18,
+                    objectFit: "cover",
+                    transform: `rotate(${l.giro}deg)`,
+                    boxShadow: "0 16px 34px rgba(60, 15, 32, 0.38)",
+                  }}
+                />
+              ))}
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", padding: "34px 60px 30px" }}>
@@ -89,8 +115,8 @@ export async function GET(_req: Request, { params }: { params: { anio: string } 
             {r.top.map((t, i) => (
               <div key={t.id} style={{ display: "flex", alignItems: "baseline", marginBottom: 10 }}>
                 <span style={{ display: "flex", width: 46, fontSize: 28, color: C.suave }}>{String(i + 1)}</span>
-                <span style={{ display: "flex", flexGrow: 1, fontFamily: display, fontWeight: 700, fontSize: 44, lineHeight: 1.15 }}>
-                  {t.titulo.length > 29 ? `${t.titulo.slice(0, 28).trimEnd()}...` : t.titulo}
+                <span style={{ display: "flex", flexGrow: 1, fontFamily: display, fontWeight: 700, fontSize: t.titulo.length > 29 ? 38 : 44, lineHeight: 1.15 }}>
+                  {t.titulo.length > 38 ? `${t.titulo.slice(0, 36).trimEnd()}...` : t.titulo}
                 </span>
                 <span style={{ fontWeight: 700, fontSize: 38, color: C.acento, lineHeight: 1 }}>{String(t.nota)}</span>
               </div>
