@@ -4165,3 +4165,46 @@ html.volando .hero-img {
 .estante-barra .apagado {
   opacity: 0.45;
 }
+
+/* aviso: terminé una serie */
+
+.terminada {
+  position: fixed;
+  z-index: 45;
+  right: 0;
+  bottom: calc(var(--nav-abajo) + var(--nav-alto) + 10px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100% - 28px, 420px);
+  margin: 0 auto;
+  padding: 8px 18px;
+  border-radius: 24px;
+  background: var(--tinta);
+  color: var(--fondo);
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow: 0 14px 34px -10px rgba(60, 20, 34, 0.5);
+}
+
+.terminada span {
+  flex: 1;
+}
+
+.terminada a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--fondo);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .terminada {
+    animation: subir 0.4s var(--suave);
+  }
+}

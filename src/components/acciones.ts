@@ -26,9 +26,13 @@ export function quitar(media: Media, id: number) {
 /** Se avisa al marcar capítulos, para que la barra de abajo actualice el puntito de "hoy sale". */
 export const EVENTO_CAPITULOS = "ramyeon:capitulos";
 
+/** Se avisa cuando con el último capítulo la serie pasó sola a Vistas. */
+export const EVENTO_TERMINADA = "ramyeon:terminada";
+
 export async function marcar(tvId: number, episodios: { temporada: number; episodio: number }[], visto: boolean) {
   const r = await pedir(`/api/episodios/${tvId}`, { method: "POST", body: JSON.stringify({ episodios, visto }) });
   window.dispatchEvent(new Event(EVENTO_CAPITULOS));
+  if (r.terminada) window.dispatchEvent(new CustomEvent(EVENTO_TERMINADA, { detail: { id: tvId, titulo: r.terminada } }));
   return r;
 }
 

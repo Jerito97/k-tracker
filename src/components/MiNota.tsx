@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Media } from "@/lib/types";
 import { guardar } from "./acciones";
@@ -17,6 +17,11 @@ interface Props {
 
 export function MiNota({ media, id, nota: notaInicial, resena: resenaInicial, enLista, titulo }: Props) {
   const router = useRouter();
+
+  // Si vengo de "Ponerle nota", bajo hasta acá: la ficha carga después de que el navegador buscó el #.
+  useEffect(() => {
+    if (window.location.hash === "#mi-nota") document.getElementById("mi-nota")?.scrollIntoView({ block: "center" });
+  }, []);
   const [nota, setNota] = useState<number | null>(notaInicial);
   const [resena, setResena] = useState(resenaInicial ?? "");
   const [guardada, setGuardada] = useState(resenaInicial ?? "");

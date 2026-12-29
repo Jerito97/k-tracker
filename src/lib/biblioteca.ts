@@ -1,6 +1,6 @@
 import "server-only";
 import { mio } from "./mio";
-import { getDetalle } from "./tmdb";
+import { capitulosEmitidos, getDetalle, getTemporada } from "./tmdb";
 import { hoy } from "./fechas";
 import type { Estado, Media } from "./types";
 import type { FiltrosLista } from "./lista";
@@ -80,6 +80,8 @@ export interface Cambios {
   estado?: Estado;
   nota?: number | null;
   resena?: string | null;
+  /** Si el estado lo elegí yo; si no, lo está cambiando la app al marcar capítulos. */
+  aMano?: boolean;
 }
 
 export async function guardarEntrada(media: Media, id: number, cambios: Cambios): Promise<Entrada> {
@@ -91,6 +93,8 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
     cambios.estado ?? actual?.estado ?? (cambios.nota != null ? "vista" : "para_ver");
   const nota = cambios.nota !== undefined ? cambios.nota : actual?.nota ?? null;
   const resena = cambios.resena !== undefined ? cambios.resena : actual?.resena ?? null;
+
+  const cierre = cambios.estado && cambios.aMano ? "a_mano" : null;
 
   const snapshot = {
     titulo: d.titulo,
@@ -107,13 +111,13 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
   const [f] = await sql<Fila[]>`
     insert into titulos (
       usuario_id, media, tmdb_id, estado, nota, resena,
-      titulo, titulo_original, poster, fecha, generos, duracion, total_episodios, puntaje_tmdb, reparto,
+      titulo, titulo_original, poster, fecha, generos, duracion, total_episodios, puntaje_tmdb, reparto, cierre,
       terminado_en
     ) values (
       ${yo}, ${media}, ${id}, ${estado}, ${nota}, ${resena},
       ${snapshot.titulo}, ${snapshot.titulo_original}, ${snapshot.poster}, ${snapshot.fecha},
       ${sql.array(snapshot.generos)}, ${snapshot.duracion}, ${snapshot.total_episodios}, ${snapshot.puntaje_tmdb},
-      ${sql.json(snapshot.reparto)},
+      ${sql.json(snapshot.reparto)}, ${cierre},
       ${estado === "vista" ? sql`now()` : null}
     )
     on conflict (usuario_id, media, tmdb_id) do update set
@@ -129,6 +133,7 @@ export async function guardarEntrada(media: Media, id: number, cambios: Cambios)
       total_episodios = excluded.total_episodios,
       puntaje_tmdb = excluded.puntaje_tmdb,
       reparto = excluded.reparto,
+      cierre = coalesce(excluded.cierre, titulos.cierre),
       actualizado_en = now(),
       terminado_en = case
         when excluded.estado = 'vista' then coalesce(titulos.terminado_en, now())
@@ -321,8 +326,51 @@ export interface EpisodioMarca {
   duracion: number | null;
 }
 
-export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], visto: boolean) {
-  if (episodios.length === 0) return;
+/** ¿Vi todo lo que hay hasta la última temporada que se estrenó? Una anunciada no cuenta. */
+async function completa(tvId: number, vistos: Set<string>): Promise<boolean> {
+  const d = await getDetalle("tv", tvId);
+  if (!d.ultimoEpisodio || vistos.size < capitulosEmitidos(d)) return false;
+  const { temporada } = d.ultimoEpisodio;
+  const estrenadas = d.temporadas.filter((t) => t.numero > 0 && t.numero <= temporada);
+  const listas = await Promise.all(estrenadas.map((t) => getTemporada(tvId, t.numero)));
+  if (listas.length === 0 || listas.some((l) => l.length === 0)) return false;
+  const p = d.proximoEpisodio;
+  const faltaUno = p && p.temporada === temporada && !vistos.has(`${p.temporada}-${p.episodio}`);
+  return !faltaUno && listas.flat().every((e) => vistos.has(`${e.temporada}-${e.episodio}`));
+}
+
+/** Pasa a Vista una serie que estoy viendo, con la fecha del último capítulo que marqué. Devuelve el título si la cerró. */
+async function cerrarSiTermine(tvId: number): Promise<string | null> {
+  const { sql, mis, yo } = await mio();
+  const vistos = (await episodiosVistosPorSerie([tvId])).get(tvId)!;
+  if (!(await completa(tvId, vistos))) return null;
+  const [f] = await sql<{ titulo: string }[]>`
+    update titulos set estado = 'vista', cierre = 'sola', actualizado_en = now(),
+      terminado_en = coalesce((select max(e.visto_en) from ${mis.episodios_vistos("e")} where e.tv_id = ${tvId}), now())
+    where usuario_id = ${yo} and media = 'tv' and tmdb_id = ${tvId} and estado = 'viendo' returning titulo`;
+  return f?.titulo ?? null;
+}
+
+/**
+ * Las que terminé y quedaron en Viendo (de antes de que se cerraran solas, o
+ * porque TMDB no respondió). Si volví una a Viendo a mano, no la toca.
+ */
+export async function cerrarTerminadas(): Promise<void> {
+  try {
+    const { sql, mis } = await mio();
+    const filas = await sql<{ id: number }[]>`
+      select tmdb_id as id from ${mis.titulos()}
+      where media = 'tv' and estado = 'viendo' and cierre is null
+        and tmdb_id in (select tv_id from ${mis.episodios_vistos()})`;
+    await Promise.all(filas.map((f) => cerrarSiTermine(f.id).catch(() => null)));
+  } catch {
+    /* es una puesta al día: la página se arma igual */
+  }
+}
+
+/** Marca o desmarca. Si con eso terminé la serie, devuelve su título. */
+export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], visto: boolean): Promise<string | null> {
+  if (episodios.length === 0) return null;
   const { sql, yo } = await mio();
 
   if (visto) {
@@ -340,10 +388,17 @@ export async function marcarEpisodios(tvId: number, episodios: EpisodioMarca[], 
     await sql`
       insert into episodios_vistos ${sql(filas, "usuario_id", "tv_id", "temporada", "episodio", "duracion")}
       on conflict (usuario_id, tv_id, temporada, episodio) do update set duracion = excluded.duracion`;
+    // El capítulo ya quedó guardado: si TMDB no responde, se cierra la próxima vez que abra Mi lista.
+    return cerrarSiTermine(tvId).catch(() => null);
   } else {
     for (const e of episodios) {
       await sql`delete from episodios_vistos
         where usuario_id = ${yo} and tv_id = ${tvId} and temporada = ${e.temporada} and episodio = ${e.episodio}`;
     }
+    // Me arrepentí: si se había cerrado sola, vuelve a Viendo.
+    await sql`
+      update titulos set estado = 'viendo', cierre = null, terminado_en = null, actualizado_en = now()
+      where usuario_id = ${yo} and media = 'tv' and tmdb_id = ${tvId} and estado = 'vista' and cierre = 'sola'`;
+    return null;
   }
 }

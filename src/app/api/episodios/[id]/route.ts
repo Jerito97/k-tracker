@@ -30,12 +30,12 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const datos = await Promise.all(temporadas.map((t) => getTemporada(tvId, t).catch(() => [])));
     const duracion = new Map(datos.flat().map((e) => [`${e.temporada}-${e.episodio}`, e.duracion]));
 
-    await marcarEpisodios(
+    const terminada = await marcarEpisodios(
       tvId,
       episodios.map((e) => ({ ...e, duracion: duracion.get(`${e.temporada}-${e.episodio}`) ?? null })),
       body.visto
     );
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, terminada });
   } catch (err) {
     return errorJson(err);
   }

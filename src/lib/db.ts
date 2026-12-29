@@ -105,15 +105,23 @@ const USUARIOS = [
   ]),
 ];
 
-/** Lo último que agregaron las migraciones: si existe, no hay nada que hacer. */
-async function alDia(sql: Sql): Promise<boolean> {
+/**
+ * Cómo llegó cada serie a su estado: 'sola' si pasó a Vista al marcar el último
+ * capítulo, 'a_mano' si lo elegí yo (y entonces la app no lo cambia por su cuenta).
+ */
+const CIERRE = `alter table titulos add column if not exists cierre text`;
+
+async function hayColumna(sql: Sql, tabla: string, columna: string): Promise<boolean> {
   const [{ ok }] = await sql<{ ok: boolean }[]>`
     select exists (
       select 1 from information_schema.columns
-      where table_schema = current_schema() and table_name = 'actores_seguidos' and column_name = 'usuario_id'
+      where table_schema = current_schema() and table_name = ${tabla} and column_name = ${columna}
     ) as ok`;
   return ok;
 }
+
+/** Lo último que agregaron las migraciones: si existe, no hay nada que hacer. */
+const alDia = (sql: Sql) => hayColumna(sql, "titulos", "cierre");
 
 export async function db(): Promise<Sql> {
   const sql = conexion();
@@ -127,7 +135,9 @@ export async function db(): Promise<Sql> {
       await sql.begin(async (tx) => {
         await tx`select pg_advisory_xact_lock(7213001)`; // si arrancan dos a la vez, migra una sola
         if (await alDia(tx as unknown as Sql)) return;
-        for (const m of [...MIGRACIONES, ...USUARIOS]) await tx.unsafe(m);
+        if (!(await hayColumna(tx as unknown as Sql, "actores_seguidos", "usuario_id")))
+          for (const m of [...MIGRACIONES, ...USUARIOS]) await tx.unsafe(m);
+        await tx.unsafe(CIERRE);
       });
     })().catch((e) => {
       g.__ilgiListo = null;
