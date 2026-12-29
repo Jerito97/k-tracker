@@ -10,7 +10,7 @@ import { getSeguidos } from "@/lib/actores";
 import { getVuelven, textoVuelta } from "@/lib/vuelven";
 import { leerFiltrosLista } from "@/lib/lista";
 import { getSemana } from "@/lib/semana";
-import { contarPorEstado, episodiosVistosPorSerie, listar, ultimaQueVi } from "@/lib/biblioteca";
+import { cerrarTerminadas, contarPorEstado, episodiosVistosPorSerie, listar, ultimaQueVi } from "@/lib/biblioteca";
 import { capitulosEmitidos, getDetalle } from "@/lib/tmdb";
 import { FilaLista, TarjetaPrincipal, nombreCapitulo } from "@/components/FilaLista";
 import { MasPestanas } from "@/components/MasPestanas";
@@ -123,6 +123,7 @@ const PESTANAS: { estado: Estado; label: string }[] = [
 
 export default async function MiLista({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   await pedirUsuario("/lista");
+  await cerrarTerminadas();
   const verActores = searchParams.estado === "actores";
   const estado: Estado = esEstado(searchParams.estado) ? searchParams.estado : "viendo";
   const q = (searchParams.q ?? "").trim().slice(0, 80);

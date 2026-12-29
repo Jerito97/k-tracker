@@ -3,6 +3,7 @@ import { Estante } from "@/components/Estante";
 import { IconoAjustes } from "@/components/Iconos";
 import { MejoresNotas, PortadaPerfil } from "@/components/PerfilPartes";
 import { hrefTitulo } from "@/components/PosterCard";
+import { cerrarTerminadas } from "@/lib/biblioteca";
 import { decimal, hoy } from "@/lib/fechas";
 import { tamano } from "@/lib/imagenes";
 import { getEstante, getGustos, getResumen, type ConNota, type Gustos, type TituloPerfil } from "@/lib/perfil";
@@ -15,6 +16,7 @@ const MINIMO_NOTAS = 3;
 
 export default async function Perfil({ searchParams }: { searchParams: { ver?: string } }) {
   await pedirUsuario("/perfil");
+  await cerrarTerminadas();
   const verGusto = searchParams.ver === "gusto";
   const [r, contenido] = await Promise.all([getResumen(), verGusto ? MiGusto() : LoQueVi()]);
 

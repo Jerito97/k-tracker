@@ -42,6 +42,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   if ("estado" in body) {
     if (!esEstado(body.estado)) return NextResponse.json({ error: "Estado inválido." }, { status: 400 });
     cambios.estado = body.estado;
+    cambios.aMano = true;
   }
   if ("nota" in body) {
     const n = body.nota;
