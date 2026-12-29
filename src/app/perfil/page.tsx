@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Estante } from "@/components/Estante";
 import { IconoAjustes } from "@/components/Iconos";
+import { InvitarResumen } from "@/components/InvitarResumen";
 import { MejoresNotas, PortadaPerfil } from "@/components/PerfilPartes";
 import { hrefTitulo } from "@/components/PosterCard";
 import { cerrarTerminadas } from "@/lib/biblioteca";
@@ -66,7 +67,12 @@ async function LoQueVi() {
   const titulos = await getEstante();
   if (titulos.length === 0)
     return <p className="vacio">Cuando termines algo y lo marques como Vista, aparece acá, en el mes en que lo terminaste.</p>;
-  return <Estante titulos={titulos} hoy={hoy()} />;
+  return (
+    <>
+      <InvitarResumen titulos={titulos} />
+      <Estante titulos={titulos} hoy={hoy()} />
+    </>
+  );
 }
 
 async function MiGusto() {

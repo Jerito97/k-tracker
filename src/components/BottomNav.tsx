@@ -25,7 +25,7 @@ const ESPERA_MS = 15_000;
 export function BottomNav() {
   const pathname = usePathname() || "/";
   const { hoySale, amigos } = useAvisos(pathname);
-  if (pathname.startsWith("/entrar")) return null;
+  if (pathname.startsWith("/entrar") || pathname.startsWith("/resumen")) return null;
 
   return (
     <nav className="bottom-nav" aria-label="Secciones">
