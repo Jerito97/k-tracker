@@ -22,6 +22,8 @@ export interface Tipo {
   frase: string;
 }
 
+export type Puntuada = TituloPerfil & { nota: number; ko: string | null };
+
 export interface ResumenAnual {
   anio: number;
   nombre: string;
@@ -38,7 +40,9 @@ export interface ResumenAnual {
   contramano: (TituloPerfil & { nota: number; tmdb: number }) | null;
   amistad: Coincidencia | null;
   tipo: Tipo;
-  top: (TituloPerfil & { nota: number; ko: string | null })[];
+  /** Las mejores, hasta cinco, por separado: una serie y una película no compiten. */
+  series5: Puntuada[];
+  pelis5: Puntuada[];
 }
 
 const TIPOS: { si: RegExp; tipo: Tipo }[] = [
@@ -117,6 +121,12 @@ export async function getResumenAnual(anio: number): Promise<ResumenAnual | null
     .filter((f) => f.tmdb != null && f.tmdb > 0 && Math.abs(f.nota - f.tmdb) >= 1.5)
     .sort((a, b) => Math.abs(b.nota - b.tmdb!) - Math.abs(a.nota - a.tmdb!))[0];
 
+  const mejores = (media: Media): Puntuada[] =>
+    puntuadas
+      .filter((f) => f.media === media)
+      .slice(0, 5)
+      .map((f) => ({ ...resumen(f), nota: f.nota, ko: /[\uac00-\ud7af]/.test(f.ko ?? "") ? f.ko : null }));
+
   const tipo =
     puntuadas.length >= 5 && promedio <= 6
       ? EXIGENTE
@@ -145,6 +155,7 @@ export async function getResumenAnual(anio: number): Promise<ResumenAnual | null
     contramano: contramano ? { ...resumen(contramano), nota: contramano.nota, tmdb: contramano.tmdb! } : null,
     amistad,
     tipo,
-    top: puntuadas.slice(0, 5).map((f) => ({ ...resumen(f), nota: f.nota, ko: /[\uac00-\ud7af]/.test(f.ko ?? "") ? f.ko : null })),
+    series5: mejores("tv"),
+    pelis5: mejores("movie"),
   };
 }
