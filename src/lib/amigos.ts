@@ -205,3 +205,36 @@ export async function getOpiniones(media: Media, id: number): Promise<Opinion[]>
     total: f.total,
   }));
 }
+
+export interface Coincidencia {
+  nombre: string;
+  /** Cuántas de las que terminé ese año vio también, y en cuántas pusimos casi la misma nota. */
+  comunes: number;
+  parecidas: number;
+  /** La que más nos gustó a los dos. */
+  favorita: TituloAmigo | null;
+}
+
+/** Con quién coincidí más entre lo que terminé en un año. */
+export async function getCoincidencia(anio: number): Promise<Coincidencia | null> {
+  const [sql, yo] = await Promise.all([db(), usuarioActual()]);
+  const filas = await sql<{ uid: number; nombre: string; media: Media; id: number; titulo: string; poster: string | null; mia: number | null; suya: number | null }[]>`
+    select u.id as uid, u.nombre, m.media, m.tmdb_id as id, m.titulo, m.poster, m.nota as mia, t.nota as suya
+    from titulos m
+    join titulos t on t.media = m.media and t.tmdb_id = m.tmdb_id and t.usuario_id <> m.usuario_id and t.estado = 'vista'
+    join usuarios u on u.id = t.usuario_id
+    where m.usuario_id = ${yo.id} and m.estado = 'vista'
+      and extract(year from m.terminado_en at time zone ${TZ}) = ${anio}`;
+  const porPersona = new Map<number, (typeof filas)[number][]>();
+  for (const f of filas) porPersona.set(f.uid, [...(porPersona.get(f.uid) ?? []), f]);
+  const conMas = [...porPersona.values()].sort((a, b) => b.length - a.length || a[0].uid - b[0].uid)[0];
+  if (!conMas || conMas.length < 2) return null;
+  const conNotas = conMas.filter((f) => f.mia != null && f.suya != null);
+  const f = conNotas.filter((x) => x.mia! >= 7 && x.suya! >= 7).sort((a, b) => b.mia! + b.suya! - a.mia! - a.suya!)[0];
+  return {
+    nombre: conMas[0].nombre,
+    comunes: conMas.length,
+    parecidas: conNotas.filter((x) => Math.abs(x.mia! - x.suya!) <= 1).length,
+    favorita: f ? { media: f.media, id: f.id, titulo: f.titulo, poster: f.poster } : null,
+  };
+}
