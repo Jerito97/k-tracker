@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ResumenAnual } from "@/lib/resumen";
+import type { Puntuada, ResumenAnual } from "@/lib/resumen";
 import { decimal } from "@/lib/fechas";
 import { tamano } from "@/lib/imagenes";
 import { IconoCompartir, IconoX } from "./Iconos";
@@ -18,13 +18,13 @@ interface Historia {
   contenido: React.ReactNode;
 }
 
-/** El resumen del año, en pantallas que avanzan solas o al tocar. La última es el ticket para compartir. */
+/** El resumen del año, en pantallas que avanzan solas o al tocar. En la última se comparte. */
 export function Historias({ r }: { r: ResumenAnual }) {
   const router = useRouter();
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
   const desde = useRef(0);
-  const ticket = useTicket(r.anio);
+  const laminas = useLaminas(r.anio);
   const historias = useMemo(() => armar(r), [r]);
   const total = historias.length + 1;
   const ultima = i === total - 1;
@@ -66,7 +66,7 @@ export function Historias({ r }: { r: ResumenAnual }) {
 
       {ultima ? (
         <section key="ticket" className="historia h-vino h-ticket">
-          <Ticket {...ticket} anio={r.anio} volver={() => setI(0)} atras={() => ir(-1)} />
+          <Compartir {...laminas} anio={r.anio} volver={() => setI(0)} atras={() => ir(-1)} />
         </section>
       ) : (
         <section
@@ -283,51 +283,58 @@ function armar(r: ResumenAnual): Historia[] {
         </div>
       ),
     },
-    r.top.length > 2 && {
-      clave: "top",
-      color: "h-jade",
+    ...podio("pelis", "Tus películas", "Tu película del año", r.pelis5),
+    ...podio("series", "Tus series", "Tu serie del año", r.series5),
+  ];
+  return hs.filter((h): h is Historia => Boolean(h));
+}
+
+/** De la última a la segunda en una pantalla, y la primera en otra. */
+function podio(clave: string, titulo: string, final: string, top: Puntuada[]): (Historia | false)[] {
+  const [uno, ...resto] = top;
+  if (!uno) return [];
+  return [
+    resto.length > 1 && {
+      clave,
+      color: clave === "pelis" ? "h-mandarina" : "h-jade",
       contenido: (
         <div className="h-centro">
-          <h2>Casi casi</h2>
-          <ol className="h-top" reversed start={r.top.length}>
-            {r.top
-              .slice(1)
-              .reverse()
-              .map((t, j) => (
-                <li key={`${t.media}:${t.id}`} style={{ animationDelay: `${0.3 + j * 0.45}s` }}>
-                  <b>{r.top.length - j}</b>
-                  <Poster src={t.poster} />
-                  <span>{t.titulo}</span>
-                  <em>{t.nota}</em>
-                </li>
-              ))}
+          <h2>{titulo}</h2>
+          <ol className="h-top">
+            {[...resto].reverse().map((t, j) => (
+              <li key={t.id} style={{ animationDelay: `${0.3 + j * 0.45}s` }}>
+                <b>{top.length - j}</b>
+                <Poster src={t.poster} />
+                <span>{t.titulo}</span>
+                <em>{t.nota}</em>
+              </li>
+            ))}
           </ol>
         </div>
       ),
     },
-    r.top[0] && {
-      clave: "uno",
-      color: "h-noche",
+    {
+      clave: `${clave}-uno`,
+      color: clave === "pelis" ? "h-vino" : "h-noche",
       contenido: (
         <>
           <div className="h-lleno">
-            <Poster src={r.top[0].poster} t="w780" />
+            <Poster src={uno.poster} t="w780" />
           </div>
           <div className="h-abajo">
-            <p>Y la número uno es</p>
-            <h2 className="h-gigante">{r.top[0].titulo}</h2>
-            {r.top[0].ko && (
+            <p>{final}</p>
+            <h2 className={`h-gigante${uno.titulo.length > 22 ? " h-largo" : ""}`}>{uno.titulo}</h2>
+            {uno.ko && (
               <p className="h-ko" lang="ko">
-                {r.top[0].ko}
+                {uno.ko}
               </p>
             )}
-            <p>Le pusiste {r.top[0].nota}.</p>
+            <p>Le pusiste {uno.nota}.</p>
           </div>
         </>
       ),
     },
   ];
-  return hs.filter((h): h is Historia => Boolean(h));
 }
 
 function Contador({ hasta }: { hasta: number }) {
@@ -362,77 +369,103 @@ function Tazones() {
   );
 }
 
-/* ------------------------------------------------------------------ ticket */
+/* --------------------------------------------------------------- compartir */
 
-interface EstadoTicket {
-  url: string | null;
-  archivo: File | null;
-  error: boolean;
-  reintentar: () => void;
-}
+const MODELOS = [
+  { id: "ticket", nombre: "Ticket", alt: "como la cuenta de un restaurante" },
+  { id: "fotos", nombre: "Fotitos", alt: "como las fotos de una cabina" },
+  { id: "pasaje", nombre: "Pasaje", alt: "como un pasaje a Seúl" },
+] as const;
 
-/** Se arma mientras miro las historias, así al final compartir es inmediato. */
-function useTicket(anio: number): EstadoTicket {
-  const [t, setT] = useState<{ url: string; archivo: File } | null>(null);
-  const [error, setError] = useState(false);
+type Lamina = { url: string; archivo: File } | "error" | undefined;
+
+/** Se arman de a una mientras miro las historias, así al final compartir es inmediato. */
+function useLaminas(anio: number) {
+  const [laminas, setLaminas] = useState<Record<string, Lamina>>({});
   const [intento, setIntento] = useState(0);
+  const urls = useRef<string[]>([]);
+  const listas = useRef(new Set<string>());
+
   useEffect(() => {
-    let cancelado = false;
-    let url: string | null = null;
-    setError(false);
-    fetch(`/api/resumen/${anio}?v=${Date.now()}`)
-      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-      .then((blob) => {
-        if (cancelado) return;
-        url = URL.createObjectURL(blob);
-        setT({ url, archivo: new File([blob], `ramyeon-${anio}.png`, { type: "image/png" }) });
-      })
-      .catch(() => !cancelado && setError(true));
-    return () => {
-      cancelado = true;
-      if (url) URL.revokeObjectURL(url);
-    };
+    const corte = new AbortController();
+    (async () => {
+      for (const { id } of MODELOS) {
+        if (listas.current.has(id)) continue;
+        try {
+          const res = await fetch(`/api/resumen/${anio}?modelo=${id}&v=${Date.now()}`, { signal: corte.signal });
+          if (!res.ok) throw new Error(String(res.status));
+          const blob = await res.blob();
+          if (corte.signal.aborted) return;
+          const url = URL.createObjectURL(blob);
+          urls.current.push(url);
+          listas.current.add(id);
+          setLaminas((x) => ({ ...x, [id]: { url, archivo: new File([blob], `ramyeon-${anio}-${id}.png`, { type: "image/png" }) } }));
+        } catch {
+          if (corte.signal.aborted) return;
+          setLaminas((x) => ({ ...x, [id]: "error" }));
+        }
+      }
+    })();
+    return () => corte.abort();
   }, [anio, intento]);
-  return { url: t?.url ?? null, archivo: t?.archivo ?? null, error, reintentar: () => setIntento((x) => x + 1) };
+
+  useEffect(
+    () => () => {
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+      urls.current = [];
+      listas.current.clear();
+    },
+    [],
+  );
+
+  const reintentar = () => {
+    setLaminas((x) => Object.fromEntries(Object.entries(x).filter(([, l]) => l !== "error")));
+    setIntento((x) => x + 1);
+  };
+  return { laminas, reintentar };
 }
 
-function Ticket({ url, archivo, error, reintentar, anio, volver, atras }: EstadoTicket & { anio: number; volver: () => void; atras: () => void }) {
-  const puede = archivo && navigator.canShare?.({ files: [archivo] });
+function Compartir({ laminas, reintentar, anio, volver, atras }: ReturnType<typeof useLaminas> & { anio: number; volver: () => void; atras: () => void }) {
+  const [elegido, setElegido] = useState<(typeof MODELOS)[number]>(MODELOS[0]);
+  const l = laminas[elegido.id];
+  const lista = l && l !== "error" ? l : null;
+  const puede = lista && navigator.canShare?.({ files: [lista.archivo] });
   const compartir = async () => {
     try {
-      await navigator.share({ files: [archivo!] });
+      await navigator.share({ files: [lista!.archivo] });
     } catch {
       /* cancelado */
     }
   };
   return (
     <>
-      {url ? (
+      {lista ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={`Mi ${anio} en Ramyeon, como el ticket de un restaurante`} className="h-ticket-img" />
+        <img key={elegido.id} src={lista.url} alt={`Mi ${anio} en Ramyeon, ${elegido.alt}`} className={`h-lamina de-${elegido.id}`} />
       ) : (
-        <button className="h-ticket-espera" onClick={error ? reintentar : undefined}>
-          {error ? "No se pudo imprimir el ticket. Tocá para reintentar." : "Imprimiendo la cuenta…"}
+        <button className="h-lamina-espera" onClick={l === "error" ? reintentar : undefined}>
+          {l === "error" ? "No se pudo armar la imagen. Tocá para reintentar." : "Armando la imagen…"}
         </button>
       )}
       <button className="h-zona-atras" onClick={atras} aria-label="Anterior" />
+      <div className="h-modelos" role="group" aria-label="Diseño para compartir">
+        {MODELOS.map((m) => (
+          <button key={m.id} aria-pressed={m.id === elegido.id} onClick={() => setElegido(m)}>
+            {m.nombre}
+          </button>
+        ))}
+      </div>
       <div className="h-ticket-botones">
         <button className="h-boton h-boton-suave" onClick={volver}>
           Ver de nuevo
         </button>
-        {url && archivo ? (
-          puede ? (
-            <button className="h-boton" onClick={compartir}>
-              <IconoCompartir /> Compartir
-            </button>
-          ) : (
-            <a className="h-boton" href={url} download={archivo.name}>
-              Descargar
-            </a>
-          )
+        {lista && !puede ? (
+          <a className="h-boton" href={lista.url} download={lista.archivo.name}>
+            Descargar
+          </a>
         ) : (
-          <button className="h-boton" disabled>
-            Compartir
+          <button className="h-boton" disabled={!lista} onClick={compartir}>
+            <IconoCompartir /> Compartir
           </button>
         )}
       </div>

@@ -4580,9 +4580,27 @@ html.volando .hero-img {
 }
 
 .es-cara .h-gigante,
-.es-uno .h-gigante {
+.h-lleno + .h-abajo .h-gigante {
   color: var(--h-luz);
   font-size: clamp(50px, 15.5vw, 84px);
+}
+
+/* Un póster claro no puede dejar el texto sin leer. */
+.h-lleno + .h-abajo {
+  isolation: isolate;
+}
+
+.h-lleno + .h-abajo::before {
+  position: absolute;
+  z-index: -1;
+  inset: -90px -28px -60px;
+  background: linear-gradient(transparent, var(--h-fondo) 62%);
+  content: "";
+}
+
+.h-lleno + .h-abajo .h-largo {
+  font-size: clamp(36px, 11vw, 60px);
+  line-height: 0.95;
 }
 
 /* contramano y amistad */
@@ -4719,17 +4737,17 @@ html.volando .hero-img {
   -webkit-touch-callout: default;
 }
 
-.h-ticket-img {
+.h-lamina {
   flex: 0 1 auto;
   min-height: 0;
   max-width: 100%;
-  max-height: calc(100% - 66px);
+  max-height: calc(100% - 124px);
   border-radius: 20px;
   box-shadow: 0 24px 50px -10px rgba(20, 4, 12, 0.6);
   object-fit: contain;
 }
 
-.h-ticket-espera {
+.h-lamina-espera {
   display: grid;
   flex: 1;
   place-items: center;
@@ -4741,11 +4759,38 @@ html.volando .hero-img {
 .h-zona-atras {
   position: absolute;
   top: 80px;
-  bottom: 100px;
+  bottom: 160px;
   left: 0;
   width: 56px;
   border: 0;
   background: none;
+}
+
+.h-modelos {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(20, 4, 12, 0.35);
+}
+
+.h-modelos button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #ffe3e6;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.h-modelos [aria-pressed="true"] {
+  background: #ffe3e6;
+  color: #5b1a30;
 }
 
 .h-ticket-botones {
@@ -4840,7 +4885,11 @@ html.volando .hero-img {
     animation: sellar 0.5s var(--suave) both 0.7s;
   }
 
-  .h-ticket-img {
+  .h-lamina {
+    animation: subir 0.5s var(--suave) both;
+  }
+
+  .h-lamina.de-ticket {
     animation: imprimir 0.9s var(--suave) both;
   }
 }
