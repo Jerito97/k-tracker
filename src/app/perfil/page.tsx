@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EntradaAdn } from "@/components/EntradaAdn";
 import { Estante } from "@/components/Estante";
 import { IconoAjustes } from "@/components/Iconos";
 import { InvitarResumen } from "@/components/InvitarResumen";
@@ -47,7 +48,7 @@ export default async function Perfil({ searchParams }: { searchParams: { ver?: s
           Lo que vi
         </Pestana>
         <Pestana href="/perfil?ver=gusto" on={verGusto}>
-          Mi gusto
+          Mi ADN
         </Pestana>
       </nav>
       {contenido}
@@ -84,6 +85,7 @@ async function MiGusto() {
 
   return (
     <>
+      <EntradaAdn />
       <MejoresNotas titulo="Tus mejores notas" mejores={g.mejores} />
 
       {g.generos.length > 0 && (

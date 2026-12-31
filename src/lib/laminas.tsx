@@ -10,17 +10,17 @@ export const esModelo = (x: string): x is Modelo => (MODELOS as readonly string[
 type Top = ResumenAnual["series5"];
 type Titulo = Top[number];
 
-const DISPLAY = "Cormorant, NotoKR, serif";
-const TEXTO = "NotoKR, sans-serif";
-const SANS = "Inter, NotoKR, sans-serif";
+export const DISPLAY = "Cormorant, NotoKR, serif";
+export const TEXTO = "NotoKR, sans-serif";
+export const SANS = "Inter, NotoKR, sans-serif";
 
 /** Todo lo que escriben los modelos además de los datos: las fuentes se piden solo con estas letras. */
 export const TEXTO_FIJO =
   "Ramyeon Cuenta de Series Películas Terminadas horas Horas Sabor La cara del año Total historias Air Sillón Seúl SOF ICN Pasajero Vuelo Duración Clase Escalas RY 0123456789.,·:/ h";
 export const TEXTO_COREANO = "년 결산 또 오세요 라면 인생네컷 탑승권 서울";
 
-const corto = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 2).trimEnd()}...` : t);
-const num = (x: number) => x.toLocaleString("es-AR");
+export const corto = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 2).trimEnd()}...` : t);
+export const num = (x: number) => x.toLocaleString("es-AR");
 
 /** Si vi de las dos, tres y tres; si no, hasta cinco de lo que haya. */
 function grupos(r: ResumenAnual): { nombre: string; top: Top }[] {
@@ -50,7 +50,7 @@ export function dibujar(modelo: Modelo, r: ResumenAnual, fotos: (string | null)[
   return <Ticket r={r} fotos={hay} />;
 }
 
-function Hoja({ fondo, children }: { fondo: string; children: React.ReactNode }) {
+export function Hoja({ fondo, children }: { fondo: string; children: React.ReactNode }) {
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: fondo }}>
       {children}

@@ -2,7 +2,9 @@ import "server-only";
 import { getCoincidencia, type Coincidencia } from "./amigos";
 import { mio } from "./mio";
 import type { Terminado, TituloPerfil } from "./perfil";
+import { GENES, type Tipo } from "./genes";
 import type { Media } from "./types";
+import { getVistas } from "./vistas";
 
 /* El resumen del año: lo que muestran las historias y el ticket para compartir. */
 
@@ -15,12 +17,6 @@ const CARGA_DE_GOLPE = 6;
 const MINUTOS_RAMYEON = 4;
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-
-export interface Tipo {
-  ko: string;
-  nombre: string;
-  frase: string;
-}
 
 export type Puntuada = TituloPerfil & { nota: number; ko: string | null };
 
@@ -45,15 +41,6 @@ export interface ResumenAnual {
   pelis5: Puntuada[];
 }
 
-const TIPOS: { si: RegExp; tipo: Tipo }[] = [
-  { si: /romance/i, tipo: { ko: "로맨티스트", nombre: "Alma romántica", frase: "Una mirada bajo la lluvia y ya no hay vuelta atrás." } },
-  { si: /misterio|crimen|suspens|thriller|mystery|crime/i, tipo: { ko: "탐정", nombre: "Mente detective", frase: "En el capítulo 2 ya sabías quién había sido." } },
-  { si: /comedia|comedy/i, tipo: { ko: "웃음 사냥꾼", nombre: "Cazarrisas", frase: "Si no te hizo reír, no era para vos." } },
-  { si: /fantas|ficci|sci-fi/i, tipo: { ko: "몽상가", nombre: "Cabeza en las nubes", frase: "Duendes, almas cambiadas, viajes en el tiempo: todo normal." } },
-  { si: /acci|action|aventura/i, tipo: { ko: "행동파", nombre: "Pura adrenalina", frase: "Una pelea en un pasillo y sos feliz." } },
-  { si: /histori|guerra|bélic|war/i, tipo: { ko: "시간 여행자", nombre: "Viaje en el tiempo", frase: "Con un hanbok en pantalla, el resto puede esperar." } },
-];
-const LAGRIMAS: Tipo = { ko: "눈물 수집가", nombre: "Lágrima fácil", frase: "Los pañuelos nunca estuvieron lejos." };
 const EXIGENTE: Tipo = { ko: "냉정한 평론가", nombre: "Paladar exigente", frase: "Un 10 tuyo hay que ganárselo." };
 
 /** Los días en que cargué muchas juntas: esa fecha no dice cuándo las vi. */
@@ -67,28 +54,10 @@ const contar = (xs: string[]) =>
   [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
 
 export async function getResumenAnual(anio: number): Promise<ResumenAnual | null> {
-  const { sql, mis, yo } = await mio();
+  const { sql, yo } = await mio();
   const [[u], filas, amistad] = await Promise.all([
     sql<{ nombre: string }[]>`select nombre from usuarios where id = ${yo}`,
-    sql<
-      {
-        media: Media; id: number; titulo: string; ko: string | null; poster: string | null; nota: number | null; tmdb: number | null;
-        generos: string[]; reparto: { id: number; nombre: string; foto: string | null }[] | null; dia: string; capitulos: number; minutos: number;
-      }[]
-    >`
-      select t.media, t.tmdb_id as id, t.titulo, t.titulo_original as ko, t.poster, t.nota, t.puntaje_tmdb as tmdb, t.generos, t.reparto,
-        to_char(t.terminado_en at time zone ${TZ}, 'YYYY-MM-DD') as dia,
-        case when t.media = 'tv' then coalesce(e.n, t.total_episodios, 0) else 0 end::int as capitulos,
-        case when t.media = 'movie' then coalesce(t.duracion, 0)
-          else coalesce(e.m, t.total_episodios * coalesce(t.duracion, 60), 0) end::int as minutos
-      from ${mis.titulos("t")}
-      left join (
-        select e.tv_id, count(*) as n, sum(coalesce(e.duracion, t.duracion, 60)) as m
-        from ${mis.episodios_vistos("e")} left join ${mis.titulos("t")} on t.media = 'tv' and t.tmdb_id = e.tv_id
-        group by e.tv_id
-      ) e on t.media = 'tv' and e.tv_id = t.tmdb_id
-      where t.estado = 'vista' and extract(year from t.terminado_en at time zone ${TZ}) = ${anio}
-      order by t.terminado_en desc`,
+    getVistas(anio),
     getCoincidencia(anio).catch(() => null),
   ]);
   if (filas.length < MINIMO_RESUMEN) return null;
@@ -130,7 +99,7 @@ export async function getResumenAnual(anio: number): Promise<ResumenAnual | null
   const tipo =
     puntuadas.length >= 5 && promedio <= 6
       ? EXIGENTE
-      : (generos[0] && TIPOS.find((t) => t.si.test(generos[0].nombre))?.tipo) || LAGRIMAS;
+      : ((generos[0] && GENES.find((g) => g.si.test(generos[0].nombre))) || GENES[GENES.length - 1]).tipo;
 
   return {
     anio,

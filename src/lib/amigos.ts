@@ -238,3 +238,60 @@ export async function getCoincidencia(anio: number): Promise<Coincidencia | null
     favorita: f ? { media: f.media, id: f.id, titulo: f.titulo, poster: f.poster } : null,
   };
 }
+
+/** Cuánto me parezco a alguien, según las notas de lo que puntuamos los dos. */
+export interface Parecido {
+  nombre: string;
+  porciento: number;
+  comunes: number;
+  /** La que más amamos los dos, o en la que más nos peleamos. */
+  titulo: TituloAmigo | null;
+}
+
+/** Con menos en común que esto, el porcentaje es casualidad. */
+const COMUNES_MIN = 3;
+
+/**
+ * Para Tu ADN: con quién coincido más, con quién menos, y todo lo que vio el resto
+ * (`otros`, como "tv:123"), para saber qué vi solamente yo.
+ */
+export async function getParecidos(): Promise<{ gemelo: Parecido | null; opuesto: Parecido | null; otros: Set<string> }> {
+  const [sql, yo] = await Promise.all([db(), usuarioActual()]);
+  const [filas, vistas] = await Promise.all([
+    sql<{ uid: number; nombre: string; media: Media; id: number; titulo: string; poster: string | null; mia: number; suya: number }[]>`
+      select u.id as uid, u.nombre, m.media, m.tmdb_id as id, m.titulo, m.poster, m.nota as mia, t.nota as suya
+      from titulos m
+      join titulos t on t.media = m.media and t.tmdb_id = m.tmdb_id and t.usuario_id <> m.usuario_id and t.nota is not null
+      join usuarios u on u.id = t.usuario_id
+      where m.usuario_id = ${yo.id} and m.nota is not null`,
+    sql<{ clave: string }[]>`
+      select distinct media || ':' || tmdb_id as clave from titulos where usuario_id <> ${yo.id} and estado in ('vista', 'viendo')`,
+  ]);
+  const porPersona = new Map<number, (typeof filas)[number][]>();
+  for (const f of filas) porPersona.set(f.uid, [...(porPersona.get(f.uid) ?? []), f]);
+  const gente = [...porPersona.values()]
+    .filter((fs) => fs.length >= COMUNES_MIN)
+    .map((fs) => {
+      const distancia = fs.reduce((n, f) => n + Math.abs(f.mia - f.suya), 0) / fs.length;
+      return { fs, porciento: Math.max(0, Math.round(100 - distancia * 15)) };
+    })
+    .sort((a, b) => b.porciento - a.porciento || b.fs.length - a.fs.length);
+  const arma = ({ fs, porciento }: (typeof gente)[number], f: (typeof filas)[number] | undefined): Parecido => ({
+    nombre: fs[0].nombre,
+    porciento,
+    comunes: fs.length,
+    titulo: f ? { media: f.media, id: f.id, titulo: f.titulo, poster: f.poster } : null,
+  });
+  const primero = gente[0];
+  const ultimo = gente[gente.length - 1];
+  return {
+    gemelo: primero
+      ? arma(primero, primero.fs.filter((f) => f.mia >= 8 && f.suya >= 8).sort((a, b) => b.mia + b.suya - a.mia - a.suya)[0])
+      : null,
+    opuesto:
+      ultimo && ultimo.porciento < primero.porciento
+        ? arma(ultimo, ultimo.fs.filter((f) => Math.abs(f.mia - f.suya) >= 2).sort((a, b) => Math.abs(b.mia - b.suya) - Math.abs(a.mia - a.suya))[0])
+        : null,
+    otros: new Set(vistas.map((v) => v.clave)),
+  };
+}

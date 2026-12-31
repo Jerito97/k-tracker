@@ -10,7 +10,8 @@ Mi tracker personal de k-dramas y películas coreanas. Es una app web instalable
 - **Actores:** foto, nombre en hangul, edad, biografía y todos sus dramas y películas coreanas, marcando cuáles vi. Con **Seguir** los marco como favoritos: sus títulos aparecen con ★ en Explorar.
 - **Amigos** (cuando hay alguien más anotado): qué está viendo cada persona, lo último que empezó, terminó o dejó, y su perfil con lo que le encantó y no vi, las notas de lo que vimos las dos personas y su lista. En la ficha se ve quién más la vio, su nota y su reseña. Todos ven lo de todos.
 - Al marcar el último capítulo de lo estrenado, la serie pasa sola a Vistas (si se desmarca, vuelve a Viendo). Si el estado se elige a mano, la app lo respeta.
-- **Perfil:** dos pestañas. **Lo que vi** es un estante con lo que terminé, mes por mes, con mi nota (la mejor de cada mes va en grande) y un salto por año; "Corregir fechas" permite elegir varias y pasarlas juntas a otro día. **Mi gusto** tiene mis mejores notas, géneros, cómo puntúo comparado con TMDB, dónde no coincido con la mayoría, los actores que más se repiten y récords. Lo que no tiene datos no se muestra. Desde ahí se abre el **resumen del año**, en historias, que termina en una imagen para compartir, con tres diseños (ticket, fotitos y pasaje). El engranaje lleva a Mi cuenta.
+- **Tu ADN** (Perfil → Mi ADN): historias sobre todo lo cargado, sin hablar de fechas. El completo se abre con 20 vistas; el de series y el de películas, con 5 de ese tipo (`ADN_MIN` y `ADN_PARTE_MIN` en `src/lib/adn.ts`). Termina en imágenes para compartir (hélice, paquete y afiche).
+- **Perfil:** dos pestañas. **Lo que vi** es un estante con lo que terminé, mes por mes, con mi nota (la mejor de cada mes va en grande) y un salto por año; "Corregir fechas" permite elegir varias y pasarlas juntas a otro día. **Mi ADN** tiene mis mejores notas, géneros, cómo puntúo comparado con TMDB, dónde no coincido con la mayoría, los actores que más se repiten y récords. Lo que no tiene datos no se muestra. Desde ahí se abre el **resumen del año**, en historias, que termina en una imagen para compartir, con tres diseños (ticket, fotitos y pasaje). El engranaje lleva a Mi cuenta.
 - **Sin conexión:** lo último que abrí queda guardado en el teléfono y se puede ver sin internet (marcar capítulos necesita conexión).
 - **Modo oscuro:** automático, sigue la configuración del iPhone.
 
@@ -57,6 +58,9 @@ src/
     tmdb.ts               Cliente de TMDB (descubrir, buscar, ficha, temporadas)
     biblioteca.ts         Mis datos en Postgres
     resumen.ts            El resumen del año
+    adn.ts                Tu ADN: quién sos según todo lo que cargaste
+    genes.ts              Los géneros agrupados y el tipo que se gana con cada uno
+    laminas-adn.tsx       Las imágenes para compartir Tu ADN
     laminas.tsx           Los tres diseños para compartir el año
     tarjeta.ts            Fuentes y fotos para las imágenes que se comparten
     perfil.ts             Mi estante, mis gustos y mis récords
